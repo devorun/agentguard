@@ -11,3 +11,11 @@
   - Eşikler: kayıp 3/10, oran 2/10, sapma 2/5, veri yaşı quote 60 s / fiyat-havuz 15 dk / token info 7 gün. Detay: docs/TASARIM.md §3.1–3.2, policy/default.json.
   - Jupiter "satış rotası yok" = HTTP 400 "Failed to get quotes" → BLOCK; timeout/429/5xx → MANUAL_CONFIRM (rota yok sayılmaz).
 - Çalışma düzeni: kodu Claude Code yazar; her büyük adım yeni oturumda; her prompt OTURUM KURALI ile başlar.
+- Prompt 3 kararları (2026-12-07):
+  - Worker: `agentguard-api`, URL https://agentguard-api.devorun.workers.dev (Workers Free, workers.dev, custom domain yok). AgentScore kaynaklarına dokunulmadı.
+  - Secret'lar: COINGECKO_API_KEY, COINGECKO_PLAN, JUPITER_API_KEY — `npm run secrets:upload` (wrangler secret bulk, stdin; değerler yazdırılmaz). wrangler.toml'da sır yok; sadece SOLANA_RPC_URL (PublicNode, anahtarsız) [vars]'ta.
+  - Wrangler girişi: Claude kabuğundan non-interactive login olmuyor → `wrangler login` Terminal panelinde çalıştırılır, kullanıcı tarayıcıda onaylar (~2 dk zaman aşımı).
+  - Public Solana RPC Workers'ı 403 ile engelliyor → Worker PublicNode kullanır; mint hesabı 10 dk önbellekte.
+  - Önbellek 60 s, iki katman (izolat belleği + Cache API; Cache API workers.dev'de canlı deneyle çalıştığı doğrulandı). Rate limit: binding, IP başına 10/dk, yaklaşık.
+  - Ücretsiz plan sınırları: 100k istek/gün, 10 ms CPU/istek (fetch beklemesi sayılmaz), 50 subrequest/istek. Kaynaklar TASARIM §10'da.
+  - Açık karar: SOL'de CoinGecko onchain fiyatı sahte yüksek-reserve havuzdan geliyor (bkz. ILERLEME "SOL fiyat sapması kök nedeni"); fiyat referansı değişikliği kullanıcı onayı bekliyor.
