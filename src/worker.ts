@@ -7,6 +7,7 @@ import { evaluate } from "./engine/evaluate.js";
 import { roundTripLossPct } from "./engine/rules.js";
 import { ENGINE_VERSION, type Decision, type Policy, type TradeIntent } from "./engine/types.js";
 import { gatherEvidence } from "./evidence/gather.js";
+import type { Sourced } from "./lib/sourced.js";
 import { allowRequest, cacheGet, cacheKeyUrl, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
 
 const policy = policyJson as Policy;
@@ -70,9 +71,36 @@ export interface SizeRow {
   sell: string;
 }
 
+export interface SourceStatusRow {
+  role: string;
+  provider: string;
+  endpoint: string;
+  network: string;
+  status: string;
+  httpStatus: number | null;
+  error: string | null;
+  durationMs: number | null;
+}
+
+function sourceRow(role: string, s: Sourced<unknown> | null): SourceStatusRow | null {
+  if (!s) return null;
+  return {
+    role,
+    provider: s.source.provider,
+    endpoint: s.source.endpoint,
+    network: s.source.network,
+    status: s.status,
+    httpStatus: s.http?.httpStatus ?? null,
+    error: s.http?.error ?? null,
+    durationMs: s.http?.durationMs ?? null,
+  };
+}
+
 export interface CheckResponse extends Decision {
   /** informational round trips (100 / 1,000 / 10,000 USD); never used for the decision */
   sizeTable?: SizeRow[];
+  /** per-source status only (no provider payloads) */
+  sources: SourceStatusRow[];
   requests: { jupiter: number; coingecko: number; solanaRpc: number; note: string } | null;
   evidenceMs: number;
   network: typeof NETWORK;
@@ -89,6 +117,14 @@ export async function runCheck(req: CheckRequest, env: Env): Promise<CheckRespon
   const decision = await evaluate(intent, snap, policy, new Date().toISOString());
   const out: CheckResponse = {
     ...decision,
+    sources: [
+      sourceRow("price", snap.price),
+      sourceRow("pools", snap.pools),
+      sourceRow("token_info", snap.tokenInfo),
+      sourceRow("mint_account", snap.mintAccount),
+      sourceRow("buy_quote", snap.roundTrip.buy),
+      sourceRow("sell_quote", snap.roundTrip.sell),
+    ].filter((r): r is SourceStatusRow => r !== null),
     requests: snap.requests ? { ...snap.requests, note: "per-isolate counters; concurrent checks in one isolate may overlap" } : null,
     evidenceMs,
     network: NETWORK,

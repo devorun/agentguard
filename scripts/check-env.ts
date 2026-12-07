@@ -51,6 +51,19 @@ if (existsSync(examplePath)) {
 // 5. fixtures/ ignored
 add("fixtures/ ignored", git(["check-ignore", "-q", "fixtures/probe.json"]).code === 0);
 
+// 5b. Worker config: .wrangler/ ignored, wrangler.toml assigns no secret-named value (keys are Worker secrets)
+add(".wrangler/ ignored", git(["check-ignore", "-q", ".wrangler/probe"]).code === 0);
+const tomlPath = resolve(ROOT, "wrangler.toml");
+if (existsSync(tomlPath)) {
+  const bad = readFileSync(tomlPath, "utf8")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#") && l.includes("="))
+    .map((l) => l.slice(0, l.indexOf("=")).trim())
+    .filter((name) => SECRET_NAME.test(name));
+  add("wrangler.toml has no secret-named values", bad.length === 0, bad.join(", "));
+}
+
 // 6. keys present
 const env = readEnvFile();
 for (const k of SECRET_KEYS) {
