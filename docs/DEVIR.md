@@ -2,4 +2,12 @@
 - Proje: AgentGuard, CoinGecko × Superteam "Long Tail", AI Agents track. Tasarım: docs/TASARIM.md.
 - Hesaplar (sırlar burada YOK): CoinGecko Analyst key alındı (pro-api, 31 Aralık 2026'ya kadar). Jupiter ücretsiz plan, server key (2 saniyede 1 istek). Superteam Earn profili: superteam.fun/earn/t/devorun. API erişim formu dolduruldu (sadece AI Agents track).
 - Büyük kararlar: AgentScore taşınmadı (Arc/EVM, kural riski); sadece fikirleri alındı. Ana farklılaştırıcı exitability. Kararda LLM yok, çağıran tarafta var. Mainnet okuma / devnet makbuz. Hash = rapor bütünlüğü, veri doğruluğu değil. Holder verisi CoinGecko top_holders'tan (RPC largest accounts değil).
+- Prompt 2 kararları (2026-12-07):
+  - Havuz seçimi: Jupiter alım rotasında token'a dokunan adımın ammKey'i ↔ CoinGecko havuz adresi ("routed_pool"); yoksa/RFQ ise en yüksek 24 saatlik hacim ("fallback_top_volume"). En yüksek reserve_in_usd asla tek kriter değil (sahte milyar $'lık havuzlar görüldü).
+  - Freeze izin listesi: USDC, USDT (ikisinin de freeze ve mint authority'si açık, RPC ile doğrulandı).
+  - Holder yoğunlaşması (top_10 > %50 → MANUAL_CONFIRM) SOL/wSOL, USDC, USDT'ye uygulanmaz; reason'da CoinGecko Beta notu.
+  - is_honeypot "unknown": başarılı satış quote'u + kayıp ≤ %3 doğrudan çıkış kanıtı sayılır; yoksa MANUAL_CONFIRM.
+  - Token-2022: metadataPointer/tokenMetadata zararsız; transferHook programId ve authority null ise geçer, aksi MANUAL_CONFIRM; transfer fee round-trip'ten ayrı kural (older/newer'ın yükseği).
+  - Eşikler: kayıp 3/10, oran 2/10, sapma 2/5, veri yaşı quote 60 s / fiyat-havuz 15 dk / token info 7 gün. Detay: docs/TASARIM.md §3.1–3.2, policy/default.json.
+  - Jupiter "satış rotası yok" = HTTP 400 "Failed to get quotes" → BLOCK; timeout/429/5xx → MANUAL_CONFIRM (rota yok sayılmaz).
 - Çalışma düzeni: kodu Claude Code yazar; her büyük adım yeni oturumda; her prompt OTURUM KURALI ile başlar.

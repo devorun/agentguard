@@ -20,5 +20,20 @@
 - Yeni pump.fun tokenları Token-2022 (sadece metadataPointer + tokenMetadata).
 - Demo hikâyesi canlı veride görüldü: alım quote'u var, geri satış quote'u yok (HTTP 400) — "can't sell" vakası.
 
+## Prompt 2 — Exitability + politika + karar motoru + testler
+- [x] A policy/default.json + TASARIM §3.1/§3.2 (cc9deea)
+- [x] B src/engine (types, rules, pool-selection, canonical hash, evaluate) (f33b51a)
+- [x] C src/evidence/gather.ts (1d02504)
+- [x] D tests/engine.test.ts — 29/29 geçiyor (6d753cd)
+- [x] E scripts/check.ts — canlı: SOL $1000 ALLOW; satış rotasız token BLOCK; yüksek kayıplı token BLOCK (276f4cb)
+- [x] F Belgeler
+
+### Prompt 2 notları
+- Komutlar: `npm test`, `npm run check -- <mint> <usd> [--sizes]`, `npm run check -- --list-new`.
+- Kontrol başına: 2 Jupiter + 3 CoinGecko + 1 RPC isteği, ≈ 2,1 s. `--sizes` ile 6 Jupiter, ≈ 10 s.
+- SOL rotaları çoğunlukla RFQ/prop AMM → havuz seçimi fallback_top_volume (SOL/USDC). Yeni tokenlarda token'a dokunan rota adımı CoinGecko havuzuyla eşleşiyor (routed_pool); pump.fun'da bazen eşleşmiyor (fallback).
+- Windows: script'lerde `process.exit()` açık fetch soketleriyle libuv assertion veriyor → kullanılmıyor (`process.exitCode`).
+- İstek sayaçları süreç geneli; aynı izolatta eşzamanlı gather'lar sayıları karıştırabilir (Prompt 3'te Worker'da not edilmeli).
+
 ## Sıradaki
-Prompt 2 (bkz. docs/TASARIM.md §9)
+Prompt 3 — REST /check + önbellek + Cloudflare Worker deploy (bkz. docs/TASARIM.md §9)
