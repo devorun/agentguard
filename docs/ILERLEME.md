@@ -35,5 +35,16 @@
 - Windows: script'lerde `process.exit()` açık fetch soketleriyle libuv assertion veriyor → kullanılmıyor (`process.exitCode`).
 - İstek sayaçları süreç geneli; aynı izolatta eşzamanlı gather'lar sayıları karıştırabilir (Prompt 3'te Worker'da not edilmeli).
 
+## Prompt 3 — REST /check + önbellek + Cloudflare Worker deploy (DEVAM EDİYOR)
+- [x] A wrangler + Worker tsconfig + TASARIM §10 (a929a6a)
+- [x] B src/worker.ts: GET /health, POST /check, doğrulama, CORS, atıf (73b6772)
+- [x] C önbellek (izolat belleği + Cache API, 60 s) + IP başına rate limit (5f241b8)
+- [x] D secret'lar stdin ile, deploy: https://agentguard-api.devorun.workers.dev (e7bc72d)
+- [ ] E canlı doğrulama — kısmen (44a64f6): /health 200; /check BLOCK adayı BLOCK; tekrar HIT (memory); geçersiz mint 400; rate limit 429 + Retry-After (yaklaşık); ham CoinGecko alanı yok; check:env PASS.
+  - ENGEL: public Solana RPC (api.mainnet-beta.solana.com) Cloudflare çıkışını 403 ile engelliyor ("Your IP or provider is blocked") → Worker'da RPC kuralları MANUAL_CONFIRM. Kullanıcıdan RPC sağlayıcı kararı bekleniyor.
+  - SOL $1000 hem yerelde hem Worker'da MANUAL_CONFIRM: canlı fiyat sapması %2,5 (CoinGecko onchain ~61,2 $ vs Jupiter ~59,6 $), gerçek veri.
+  - Cache API (edge) katmanı henüz HIT vermedi; HIT'ler izolat belleğinden.
+- [ ] F belgeler + README API bölümü
+
 ## Sıradaki
-Prompt 3 — REST /check + önbellek + Cloudflare Worker deploy (bkz. docs/TASARIM.md §9)
+Prompt 3 E/F'yi bitir (RPC kararından sonra).
