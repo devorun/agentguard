@@ -35,16 +35,27 @@
 - Windows: script'lerde `process.exit()` açık fetch soketleriyle libuv assertion veriyor → kullanılmıyor (`process.exitCode`).
 - İstek sayaçları süreç geneli; aynı izolatta eşzamanlı gather'lar sayıları karıştırabilir (Prompt 3'te Worker'da not edilmeli).
 
-## Prompt 3 — REST /check + önbellek + Cloudflare Worker deploy (DEVAM EDİYOR)
+## Prompt 3 — REST /check + önbellek + Cloudflare Worker deploy
 - [x] A wrangler + Worker tsconfig + TASARIM §10 (a929a6a)
 - [x] B src/worker.ts: GET /health, POST /check, doğrulama, CORS, atıf (73b6772)
 - [x] C önbellek (izolat belleği + Cache API, 60 s) + IP başına rate limit (5f241b8)
 - [x] D secret'lar stdin ile, deploy: https://agentguard-api.devorun.workers.dev (e7bc72d)
-- [ ] E canlı doğrulama — kısmen (44a64f6): /health 200; /check BLOCK adayı BLOCK; tekrar HIT (memory); geçersiz mint 400; rate limit 429 + Retry-After (yaklaşık); ham CoinGecko alanı yok; check:env PASS.
-  - ENGEL: public Solana RPC (api.mainnet-beta.solana.com) Cloudflare çıkışını 403 ile engelliyor ("Your IP or provider is blocked") → Worker'da RPC kuralları MANUAL_CONFIRM. Kullanıcıdan RPC sağlayıcı kararı bekleniyor.
-  - SOL $1000 hem yerelde hem Worker'da MANUAL_CONFIRM: canlı fiyat sapması %2,5 (CoinGecko onchain ~61,2 $ vs Jupiter ~59,6 $), gerçek veri.
-  - Cache API (edge) katmanı henüz HIT vermedi; HIT'ler izolat belleğinden.
-- [ ] F belgeler + README API bölümü
+- [x] E canlı doğrulama (44a64f6 kaynak durumları, 85a1515 PublicNode + 10 dk RPC önbelleği)
+- [x] F belgeler + README API bölümü
+
+### Prompt 3 canlı sonuçlar (2026-12-07, Worker)
+- GET /health 200. Geçersiz mint / tutar 400 (açıklamalı), bilinmeyen yol 404.
+- SOL $1000: 200, MANUAL_CONFIRM, MISS ~2,3 s; tekrar 60 s içinde HIT (edge) ~0,15 s. Tek tetiklenen kural price_deviation (%2,7) — aşağıdaki kök nedene bakın.
+- Yeni pump.fun tokenı $100 (5PJ6…pump): BLOCK — satış rotası yok (Jupiter 400 "Failed to get quotes") + likidite oranı %37.
+- Sınırda aday (13N3…pump, $100): MANUAL_CONFIRM (kayıp %8,8, sapma %4,96).
+- `sizes: true`: ~15 s, 8 Jupiter isteği; RPC önbellekten (solanaRpc=0). 100/1000/10000 $ SOL kaybı %0,02–0,06.
+- Rate limit: yaklaşık; 429 + Retry-After: 60 ~13–15. istekte.
+- Ham CoinGecko alanı yok (anahtar taraması). check:env PASS, testler 36/36, iki typecheck temiz.
+
+### SOL fiyat sapması kök nedeni (uygulanmadı, kullanıcı onayı bekliyor)
+- CoinGecko onchain `/onchain/simple/networks/solana/token_price/<wSOL>` = 61.2135 $; bu değer 2026-12-06'da açılmış, reserve'ü 1,84 milyar $ görünen "MONERO / SOL" raydium-clmm havuzunun SOL fiyatıyla birebir aynı ve 90 s boyunca hiç değişmedi (cevapta zaman damgası yok → yaş kuralı fetchedAt'e göre "taze" sayıyor).
+- Karşılaştırma: aggregated `/simple/price?ids=wrapped-solana` 59,54 $ (last_updated_at canlı); Jupiter alım 59,59 $; gerçek SOL/USDC havuzları (orca/raydium/meteora) 59,45–59,65 $.
+- Sonuç: onchain token fiyatı sahte yüksek-reserve havuzlardan etkileniyor (Prompt 1'de görülen aynı olgu). Öneri raporda; politika değişmedi.
 
 ## Sıradaki
-Prompt 3 E/F'yi bitir (RPC kararından sonra).
+Prompt 4 — Mallory cron döngüsü + karar kaydı. Önce kullanıcının SOL fiyat referansı kararı (öneri: seçilen havuzun fiyatı / aggregated fiyat).

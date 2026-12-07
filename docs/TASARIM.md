@@ -109,8 +109,11 @@ Cloudflare Workers Free plan (2026-12-07'de resmî dokümanlardan doğrulandı; 
 Kararlar:
 - Worker adı `agentguard-api`, `*.workers.dev` üzerinde (custom domain yok, ücretsiz). Mevcut hiçbir Worker / Pages / D1 / KV / secret'a dokunulmaz.
 - Bir /check ≈ 6 subrequest (2 Jupiter + 3 CoinGecko + 1 RPC), `sizes` ile ≈ 10; artı en fazla 2 Cache API çağrısı → 50 sınırının çok altında. İş çoğunlukla ağ beklemesi olduğu için 10 ms CPU sınırına yalnız JSON parse + hash girer.
-- Önbellek: anahtar = mint + amountUsd + sizes, TTL 60 s (politikadaki quote yaşı sınırı). İki katman: izolat belleği + Cache API. Cevap başlığı `x-agentguard-cache: HIT|MISS`.
-- Kota koruması: IP başına dakikada 10 /check (rate limiting binding). Binding yoksa izolat içi sayaç kullanılır; bu sayaç izolatlar arasında paylaşılmaz. Limit aşılırsa 429 + Retry-After.
+- Önbellek: anahtar = mint + amountUsd + sizes, TTL 60 s (politikadaki quote yaşı sınırı). İki katman: izolat belleği + Cache API. Cevap başlığı `x-agentguard-cache: HIT|MISS`, `x-agentguard-cache-layer: memory|edge|inflight`.
+  - Cache API'nin workers.dev'de çalışıp çalışmadığını dokümanlar açıkça söylemiyor (yalnız custom domain'lerin "functional cache operations"a sahip olduğu yazıyor). Canlı deneyle doğrulandı (2026-12-07): yeni versiyon deploy edilip izolat belleği boşken aynı istek 60 s içinde `layer=edge` HIT döndü. Cache API veri merkezine yereldir.
+- Mint hesabı (RPC) izolat belleğinde mint başına 10 dk tutulur; sadece başarılı okumalar. Sourced'ın fetchedAt'i korunur, raporlanan yaş dürüst kalır.
+- Solana RPC: public `api.mainnet-beta.solana.com` Cloudflare çıkışını HTTP 403 ile engelliyor ("Your IP or provider is blocked from this endpoint"). Worker anahtarsız PublicNode (`https://solana-rpc.publicnode.com`, wrangler.toml [vars]) kullanır; yerel script'ler .env'deki SOLANA_RPC_URL'i (varsayılan public RPC) kullanmaya devam eder.
+- Kota koruması: IP başına dakikada 10 /check (rate limiting binding; Free planda deploy edildi ve çalışıyor). Sayaç yaklaşık ve gecikmeli senkronlanıyor: canlıda 429 ilk olarak ~13–15. istekte geldi. Binding yoksa izolat içi sayaç kullanılır; bu sayaç izolatlar arasında paylaşılmaz. Limit aşılırsa 429 + Retry-After: 60.
 - Jupiter ücretsiz planı (2 s'de 1 istek) izolat içinde sıraya konur; farklı izolatlar aynı anda Jupiter'e gidebilir → 429/timeout olursa karar zaten MANUAL_CONFIRM (rota yok sayılmaz).
 - Anahtarlar Worker secret'ı olarak stdin ile yüklenir; wrangler.toml'da sır yok. `.wrangler/` git'te ignore.
-- API ham CoinGecko cevabı döndürmez: karar, kural sonuçları, gerekçe için türetilmiş değerler (kayıp %, oran %, sapma %, yaş) ve atıf alanı.
+- API ham CoinGecko cevabı döndürmez: karar, kural sonuçları, gerekçe için türetilmiş değerler (kayıp %, oran %, sapma %, yaş), kaynak başına durum (`sources`: status, HTTP kodu, süre; içerik yok) ve atıf alanı.
