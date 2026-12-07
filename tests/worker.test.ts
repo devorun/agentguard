@@ -1,0 +1,60 @@
+// Worker routing + validation (no network: every request here is rejected before evidence gathering).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import worker, { validateCheck } from "../src/worker.ts";
+
+const env = {} as Env;
+const call = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://agentguard.test${path}`, init) as any, env, {} as any);
+const SOL = "So11111111111111111111111111111111111111112";
+
+test("validateCheck accepts a well-formed body", () => {
+  const v = validateCheck({ mint: SOL, amountUsd: 1000 });
+  assert.deepEqual(v, { ok: true, value: { mint: SOL, amountUsd: 1000, sizes: false } });
+  assert.equal(validateCheck({ mint: SOL, amountUsd: 1, sizes: true }).ok, true);
+  assert.equal(validateCheck({ mint: SOL, amountUsd: 100000 }).ok, true);
+});
+
+test("validateCheck rejects bad mint, amount and sizes", () => {
+  for (const body of [
+    null,
+    [],
+    "x",
+    { mint: "0OIl" + SOL.slice(4), amountUsd: 10 },
+    { mint: SOL.slice(0, 31), amountUsd: 10 },
+    { mint: SOL + "11111", amountUsd: 10 },
+    { mint: SOL, amountUsd: 0.5 },
+    { mint: SOL, amountUsd: 100001 },
+    { mint: SOL, amountUsd: "1000" },
+    { mint: SOL, amountUsd: Number.NaN },
+    { mint: SOL, amountUsd: 10, sizes: "yes" },
+  ]) {
+    assert.equal(validateCheck(body).ok, false, JSON.stringify(body));
+  }
+});
+
+test("GET /health", async () => {
+  const r = await call("/health");
+  assert.equal(r.status, 200);
+  const b = (await r.json()) as Record<string, unknown>;
+  assert.equal(b.ok, true);
+  assert.equal(typeof b.engine_version, "string");
+  assert.equal(typeof b.policy_version, "string");
+  assert.equal(r.headers.get("access-control-allow-origin"), "*");
+});
+
+test("unknown path 404, wrong method 405, OPTIONS 204", async () => {
+  assert.equal((await call("/nope")).status, 404);
+  assert.equal((await call("/check")).status, 405);
+  assert.equal((await call("/health", { method: "POST" })).status, 405);
+  const o = await call("/check", { method: "OPTIONS" });
+  assert.equal(o.status, 204);
+  assert.match(o.headers.get("access-control-allow-methods") ?? "", /POST/);
+});
+
+test("POST /check validation errors are 400 with an explanation", async () => {
+  const bad = await call("/check", { method: "POST", body: JSON.stringify({ mint: "not-a-mint", amountUsd: 5 }) });
+  assert.equal(bad.status, 400);
+  const b = (await bad.json()) as { details: string[] };
+  assert.ok(b.details.some((d) => d.includes("base58")));
+  assert.equal((await call("/check", { method: "POST", body: "{" })).status, 400);
+});

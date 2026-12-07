@@ -1,0 +1,142 @@
+// AgentGuard public API (Cloudflare Worker, Free plan).
+// GET /health, POST /check. Reuses the evidence gatherer and the pure engine unchanged.
+// Never returns raw provider responses: only the decision, rule results, derived values and attribution.
+import policyJson from "../policy/default.json" with { type: "json" };
+import { loadConfig } from "./config.js";
+import { evaluate } from "./engine/evaluate.js";
+import { roundTripLossPct } from "./engine/rules.js";
+import { ENGINE_VERSION, type Decision, type Policy, type TradeIntent } from "./engine/types.js";
+import { gatherEvidence } from "./evidence/gather.js";
+
+const policy = policyJson as Policy;
+const SIZES_USD = [100, 1000, 10000];
+const MAX_BODY_BYTES = 2048;
+const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+// Wording and links from https://brand.coingecko.com/resources/attribution-guide
+export const ATTRIBUTION = {
+  coingecko: { text: "Powered by Coingecko API", url: "https://www.coingecko.com/en/api/" },
+  onchain: { text: "On-chain data provided by GeckoTerminal", url: "https://www.geckoterminal.com" },
+  guide: "https://brand.coingecko.com/resources/attribution-guide",
+} as const;
+
+export const NETWORK = {
+  reads: "solana-mainnet",
+  mode: "read-only: Jupiter quotes without taker, CoinGecko onchain data, Solana RPC mint account; no signing, no swaps",
+} as const;
+
+const CORS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+  "access-control-max-age": "86400",
+};
+
+export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, ...headers },
+  });
+}
+
+export interface CheckRequest {
+  mint: string;
+  amountUsd: number;
+  sizes: boolean;
+}
+
+/** Validates the POST /check body; returns the parsed request or a list of problems. */
+export function validateCheck(body: unknown): { ok: true; value: CheckRequest } | { ok: false; errors: string[] } {
+  const errors: string[] = [];
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, errors: ["body must be a JSON object { mint, amountUsd, sizes? }"] };
+  }
+  const b = body as Record<string, unknown>;
+  if (typeof b.mint !== "string" || !BASE58_MINT.test(b.mint)) errors.push("mint must be a base58 string of 32-44 characters");
+  if (typeof b.amountUsd !== "number" || !Number.isFinite(b.amountUsd) || b.amountUsd < 1 || b.amountUsd > 100000) {
+    errors.push("amountUsd must be a number between 1 and 100000");
+  }
+  if (b.sizes !== undefined && typeof b.sizes !== "boolean") errors.push("sizes must be a boolean if given");
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, value: { mint: b.mint as string, amountUsd: b.amountUsd as number, sizes: b.sizes === true } };
+}
+
+export interface SizeRow {
+  amountUsd: number;
+  lossPct: number | null;
+  buy: string;
+  sell: string;
+}
+
+export interface CheckResponse extends Decision {
+  /** informational round trips (100 / 1,000 / 10,000 USD); never used for the decision */
+  sizeTable?: SizeRow[];
+  requests: { jupiter: number; coingecko: number; solanaRpc: number; note: string } | null;
+  evidenceMs: number;
+  network: typeof NETWORK;
+  attribution: typeof ATTRIBUTION;
+  disclaimer: string;
+}
+
+export async function runCheck(req: CheckRequest, env: Env): Promise<CheckResponse> {
+  const cfg = loadConfig(env as unknown as Record<string, string | undefined>);
+  const intent: TradeIntent = { mint: req.mint, side: "buy", amountUsd: req.amountUsd };
+  const t0 = Date.now();
+  const snap = await gatherEvidence(intent, cfg, req.sizes ? { sizesUsd: SIZES_USD } : {});
+  const evidenceMs = Date.now() - t0;
+  const decision = await evaluate(intent, snap, policy, new Date().toISOString());
+  const out: CheckResponse = {
+    ...decision,
+    requests: snap.requests ? { ...snap.requests, note: "per-isolate counters; concurrent checks in one isolate may overlap" } : null,
+    evidenceMs,
+    network: NETWORK,
+    attribution: ATTRIBUTION,
+    disclaimer: "ALLOW means the intent does not violate the policy with the evidence available; it is not a safety claim and not an executed trade. Quotes are estimated instant exit costs, not execution guarantees.",
+  };
+  if (snap.sizeTable) {
+    out.sizeTable = snap.sizeTable.map((rt) => ({
+      amountUsd: rt.amountUsd,
+      lossPct: roundTripLossPct(rt.buy, rt.sell),
+      buy: rt.buy.status === "ok" ? "ok" : (rt.buy.http?.error ?? rt.buy.status),
+      sell: rt.sell === null ? "not attempted" : rt.sell.status === "ok" ? "ok" : (rt.sell.http?.error ?? rt.sell.status),
+    }));
+  }
+  return out;
+}
+
+async function handleCheck(request: Request, env: Env): Promise<Response> {
+  const len = Number(request.headers.get("content-length") ?? "0");
+  if (len > MAX_BODY_BYTES) return json({ error: "body too large" }, 413);
+  let body: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return json({ error: "body too large" }, 413);
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "invalid JSON", expected: { mint: "base58 mint (32-44 chars)", amountUsd: "1..100000", sizes: "optional boolean" } }, 400);
+  }
+  const v = validateCheck(body);
+  if (!v.ok) return json({ error: "invalid request", details: v.errors }, 400);
+  try {
+    return json(await runCheck(v.value, env));
+  } catch (e) {
+    // Not a decision: callers must treat this as "no ALLOW".
+    return json({ error: "evidence gathering failed; treat as not allowed", detail: e instanceof Error ? e.name : "Error" }, 500);
+  }
+}
+
+export default {
+  async fetch(request, env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    if (pathname === "/health") {
+      if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
+      return json({ ok: true, engine_version: ENGINE_VERSION, policy_version: policy.policy_version });
+    }
+    if (pathname === "/check") {
+      if (request.method !== "POST") return json({ error: "method not allowed" }, 405, { allow: "POST" });
+      return handleCheck(request, env);
+    }
+    return json({ error: "not found", endpoints: ["GET /health", "POST /check"] }, 404);
+  },
+} satisfies ExportedHandler<Env>;
