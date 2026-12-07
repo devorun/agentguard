@@ -10,7 +10,8 @@
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "check": "tsx scripts/check.ts",
     "types:worker": "wrangler types",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "secrets:upload": "tsx scripts/upload-secrets.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
