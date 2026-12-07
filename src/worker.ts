@@ -8,7 +8,8 @@ import { roundTripLossPct } from "./engine/rules.js";
 import { ENGINE_VERSION, type Decision, type Policy, type TradeIntent } from "./engine/types.js";
 import { gatherEvidence } from "./evidence/gather.js";
 import type { Sourced } from "./lib/sourced.js";
-import { allowRequest, cacheGet, cacheKeyUrl, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
+import { createSolanaRpc } from "./data/solana-rpc.js";
+import { allowRequest, cacheGet, cacheKeyUrl, cachedMintAccount, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
 
 const policy = policyJson as Policy;
 const SIZES_USD = [100, 1000, 10000];
@@ -112,7 +113,9 @@ export async function runCheck(req: CheckRequest, env: Env): Promise<CheckRespon
   const cfg = loadConfig(env as unknown as Record<string, string | undefined>);
   const intent: TradeIntent = { mint: req.mint, side: "buy", amountUsd: req.amountUsd };
   const t0 = Date.now();
-  const snap = await gatherEvidence(intent, cfg, req.sizes ? { sizesUsd: SIZES_USD } : {});
+  const rpc = createSolanaRpc(cfg);
+  const mintAccount = cachedMintAccount(cfg.solana.rpcUrl, (m) => rpc.getMintAccount(m));
+  const snap = await gatherEvidence(intent, cfg, req.sizes ? { sizesUsd: SIZES_USD, mintAccount } : { mintAccount });
   const evidenceMs = Date.now() - t0;
   const decision = await evaluate(intent, snap, policy, new Date().toISOString());
   const out: CheckResponse = {

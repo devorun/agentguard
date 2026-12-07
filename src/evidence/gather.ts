@@ -2,14 +2,16 @@
 import { MINTS, USDC_DECIMALS, type AgentGuardConfig } from "../config.js";
 import { createCoinGecko } from "../data/coingecko.js";
 import { createJupiter } from "../data/jupiter.js";
-import { createSolanaRpc } from "../data/solana-rpc.js";
+import { createSolanaRpc, type MintAccount } from "../data/solana-rpc.js";
 import { SNAPSHOT_SCHEMA_VERSION, type EvidenceSnapshot, type RoundTripEvidence, type TradeIntent } from "../engine/types.js";
 import { requestCounter } from "../lib/http.js";
-import { nowIso } from "../lib/sourced.js";
+import { nowIso, type Sourced } from "../lib/sourced.js";
 
 export interface GatherOptions {
   /** informational round trips (e.g. [100, 1000, 10000]); the decision always uses intent.amountUsd */
   sizesUsd?: number[];
+  /** optional mint-account source (e.g. a cached RPC read in the Worker); defaults to a live RPC call */
+  mintAccount?: (mint: string) => Promise<Sourced<MintAccount>>;
 }
 
 function usdcBase(amountUsd: number): bigint {
@@ -34,7 +36,7 @@ export async function gatherEvidence(intent: TradeIntent, config: AgentGuardConf
     cg.tokenPrice(intent.mint),
     cg.tokenPools(intent.mint),
     cg.tokenInfo(intent.mint),
-    rpc.getMintAccount(intent.mint),
+    opts.mintAccount ? opts.mintAccount(intent.mint) : rpc.getMintAccount(intent.mint),
     roundTrip(intent.amountUsd),
   ]);
 

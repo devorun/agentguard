@@ -1,5 +1,7 @@
 // Quota protection for the Worker: decision cache (isolate memory + Cache API) and per-IP rate limit.
 // Workers-compatible; falls back gracefully where `caches` or the rate limiting binding is absent (tests).
+import type { MintAccount } from "./data/solana-rpc.js";
+import type { Sourced } from "./lib/sourced.js";
 
 export const CACHE_TTL_SECONDS = 60; // = policy quote age limit
 export const RATE_LIMIT = { limit: 10, periodSeconds: 60 } as const; // keep in sync with wrangler.toml [[ratelimits]]
@@ -106,4 +108,22 @@ export async function allowRequest(limiter: RateLimit | undefined, ip: string): 
   }
   w.count++;
   return { ok: w.count <= RATE_LIMIT.limit, via: "isolate" };
+}
+
+// Mint accounts rarely change: successful RPC reads are kept per isolate for 10 minutes (keyed by RPC URL + mint).
+// The returned Sourced keeps its original fetchedAt, so reported ages stay honest.
+export const MINT_CACHE_TTL_SECONDS = 600;
+const mintCache = new Map<string, { v: Sourced<MintAccount>; at: number }>();
+export function cachedMintAccount(rpcUrl: string, load: (mint: string) => Promise<Sourced<MintAccount>>) {
+  return async (mint: string): Promise<Sourced<MintAccount>> => {
+    const key = `${rpcUrl}|${mint}`;
+    const hit = mintCache.get(key);
+    if (hit && Date.now() - hit.at < MINT_CACHE_TTL_SECONDS * 1000) return hit.v;
+    const v = await load(mint);
+    if (v.status === "ok") {
+      if (mintCache.size >= 1000) mintCache.clear();
+      mintCache.set(key, { v, at: Date.now() });
+    }
+    return v;
+  };
 }

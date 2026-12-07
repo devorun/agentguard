@@ -14,3 +14,8 @@ namespace_id = "48211"
   [ratelimits.simple]
   limit = 10
   period = 60
+
+# Public mainnet RPC that accepts Cloudflare egress (api.mainnet-beta.solana.com returns 403 to Workers).
+# Keyless, read-only; not a secret.
+[vars]
+SOLANA_RPC_URL = "https://solana-rpc.publicnode.com"
