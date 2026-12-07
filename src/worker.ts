@@ -7,6 +7,7 @@ import { evaluate } from "./engine/evaluate.js";
 import { roundTripLossPct } from "./engine/rules.js";
 import { ENGINE_VERSION, type Decision, type Policy, type TradeIntent } from "./engine/types.js";
 import { gatherEvidence } from "./evidence/gather.js";
+import { allowRequest, cacheGet, cacheKeyUrl, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
 
 const policy = policyJson as Policy;
 const SIZES_USD = [100, 1000, 10000];
@@ -29,6 +30,7 @@ const CORS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers": "content-type",
+  "access-control-expose-headers": "x-agentguard-cache, x-agentguard-cache-layer, age, retry-after",
   "access-control-max-age": "86400",
 };
 
@@ -105,6 +107,11 @@ export async function runCheck(req: CheckRequest, env: Env): Promise<CheckRespon
 }
 
 async function handleCheck(request: Request, env: Env): Promise<Response> {
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const rl = await allowRequest(env.CHECK_LIMITER, ip);
+  if (!rl.ok) {
+    return json({ error: `rate limit: ${RATE_LIMIT.limit} /check per ${RATE_LIMIT.periodSeconds} s per IP` }, 429, { "retry-after": String(RATE_LIMIT.periodSeconds) });
+  }
   const len = Number(request.headers.get("content-length") ?? "0");
   if (len > MAX_BODY_BYTES) return json({ error: "body too large" }, 413);
   let body: unknown;
@@ -117,8 +124,26 @@ async function handleCheck(request: Request, env: Env): Promise<Response> {
   }
   const v = validateCheck(body);
   if (!v.ok) return json({ error: "invalid request", details: v.errors }, 400);
+  const key = cacheKeyUrl(new URL(request.url).origin, v.value);
   try {
-    return json(await runCheck(v.value, env));
+    const cached = await cacheGet(key);
+    if (cached) {
+      const age = Math.max(0, Math.floor((Date.now() - cached.hit.storedAt) / 1000));
+      return new Response(cached.hit.body, {
+        status: 200,
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, "x-agentguard-cache": "HIT", "x-agentguard-cache-layer": cached.layer, age: String(age) },
+      });
+    }
+    // Concurrent identical requests in this isolate share one evidence gathering.
+    const { value: body, shared } = await coalesce(key, async () => {
+      const text = JSON.stringify(await runCheck(v.value, env));
+      await cachePut(key, text);
+      return text;
+    });
+    return new Response(body, {
+      status: 200,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, "x-agentguard-cache": shared ? "HIT" : "MISS", ...(shared ? { "x-agentguard-cache-layer": "inflight" } : {}) },
+    });
   } catch (e) {
     // Not a decision: callers must treat this as "no ALLOW".
     return json({ error: "evidence gathering failed; treat as not allowed", detail: e instanceof Error ? e.name : "Error" }, 500);

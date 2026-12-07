@@ -58,3 +58,19 @@ test("POST /check validation errors are 400 with an explanation", async () => {
   assert.ok(b.details.some((d) => d.includes("base58")));
   assert.equal((await call("/check", { method: "POST", body: "{" })).status, 400);
 });
+
+test("rate limit: 11th /check from one IP in a window is 429 with Retry-After (isolate fallback)", async () => {
+  const send = () => call("/check", { method: "POST", headers: { "cf-connecting-ip": "203.0.113.7" }, body: "{}" });
+  for (let i = 0; i < 10; i++) assert.equal((await send()).status, 400);
+  const r = await send();
+  assert.equal(r.status, 429);
+  assert.equal(r.headers.get("retry-after"), "60");
+});
+
+test("cache key covers mint, amountUsd and sizes", async () => {
+  const { cacheKeyUrl } = await import("../src/guard.ts");
+  const a = cacheKeyUrl("https://x", { mint: SOL, amountUsd: 1000, sizes: false });
+  assert.notEqual(a, cacheKeyUrl("https://x", { mint: SOL, amountUsd: 1000, sizes: true }));
+  assert.notEqual(a, cacheKeyUrl("https://x", { mint: SOL, amountUsd: 999, sizes: false }));
+  assert.equal(a, cacheKeyUrl("https://x", { mint: SOL, amountUsd: 1000.0, sizes: false }));
+});

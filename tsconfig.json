@@ -21,6 +21,7 @@
     "scripts"
   ],
   "exclude": [
-    "src/worker.ts"
+    "src/worker.ts",
+    "src/guard.ts"
   ]
 }
