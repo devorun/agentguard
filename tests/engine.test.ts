@@ -8,7 +8,7 @@ import type { JupiterQuote } from "../src/data/jupiter.js";
 import type { MintAccount, MintExtension } from "../src/data/solana-rpc.js";
 import { policyHash } from "../src/engine/canonical.js";
 import { evaluate } from "../src/engine/evaluate.js";
-import { TOP_HOLDERS_NOTE } from "../src/engine/rules.js";
+import { TOP_HOLDERS_NOTE, UNLISTED_NOTE } from "../src/engine/rules.js";
 import type { Decision, EvidenceSnapshot, Policy, TradeIntent, Verdict } from "../src/engine/types.js";
 import { sourcedMissing, sourcedOk, type HttpMeta, type Sourced, type SourceRef } from "../src/lib/sourced.js";
 
@@ -40,6 +40,8 @@ interface Opts {
   mint?: string;
   amountUsd?: number;
   priceUsd?: number;
+  /** reference price kind; default aggregated (listed coin) */
+  priceRef?: "aggregated" | "onchain_fallback";
   reserveUsd?: number | null;
   sellOutUsd?: number | null; // null = no sell route
   sell?: Sourced<JupiterQuote> | null;
@@ -71,7 +73,7 @@ function snap(o: Opts = {}): { intent: TradeIntent; snapshot: EvidenceSnapshot }
   const info: TokenInfo = {
     address: mint, name: "Simulated", symbol: "SIM", decimals: 6,
     mintAuthority: "no", freezeAuthority: "no", isHoneypot: "no",
-    holdersCount: 10_000, top10Pct: 20, holdersLastUpdated: ago(3600), gtScore: 80, gtVerified: true,
+    holdersCount: 10_000, top10Pct: 20, holdersLastUpdated: ago(3600), gtScore: 80, gtVerified: true, coingeckoCoinId: "simulated-coin",
     ...o.info,
   };
   const rpc: MintAccount = {
@@ -84,7 +86,9 @@ function snap(o: Opts = {}): { intent: TradeIntent; snapshot: EvidenceSnapshot }
     simulation: SIMULATION,
     mint,
     collectedAt: ago(1),
-    price: sourcedOk({ priceUsd: o.priceUsd ?? 1 }, ref("coingecko", "/onchain/simple/networks/solana/token_price/{mint}"), ago(10), { http: ok200 }),
+    price: (o.priceRef ?? "aggregated") === "aggregated"
+      ? sourcedOk({ priceUsd: o.priceUsd ?? 1, reference: "aggregated" as const, coinId: "simulated-coin" }, ref("coingecko", "/simple/price"), ago(10), { observedAt: ago(30), http: ok200 })
+      : sourcedOk({ priceUsd: o.priceUsd ?? 1, reference: "onchain_fallback" as const, coinId: null }, ref("coingecko", "/onchain/simple/networks/solana/token_price/{mint}"), ago(10), { http: ok200 }),
     pools: sourcedOk(pools, ref("coingecko", "/onchain/networks/solana/tokens/{mint}/pools"), ago(10), { http: ok200 }),
     roundTrip: { amountUsd, buy, sell },
     tokenInfo: o.infoStatus === "unavailable"
@@ -278,6 +282,25 @@ describe("engine matrix (SIMULATION data)", () => {
     expectRule(await run({ info: { isHoneypot: "unknown" } }), "honeypot", "ALLOW");
     const sell = sourcedMissing<JupiterQuote>("unavailable", JUP, ago(1), { http: { httpStatus: null, durationMs: 1, retried: false, error: "timeout" } });
     expectRule(await run({ info: { isHoneypot: "unknown" }, sell }), "honeypot", "MANUAL_CONFIRM");
+  });
+
+  it("17. listed token: aggregated reference price -> price_deviation ALLOW, decision ALLOW", async () => {
+    const d = await run({ priceUsd: 1.005 });
+    assert.equal(d.decision, "ALLOW");
+    const r = rule(d, "price_deviation");
+    assert.equal(r.result, "ALLOW");
+    assert.equal((r.observed as { reference: string }).reference, "aggregated");
+    assert.match(r.sourceEndpoint, /^coingecko:\/simple\/price vs /);
+    assert.equal(r.ageSeconds, 30); // age from last_updated_at, not fetch time
+  });
+
+  it("18. unlisted token: onchain_fallback reference, reason says observed time unknown", async () => {
+    const d = await run({ priceRef: "onchain_fallback", info: { coingeckoCoinId: null } });
+    const r = rule(d, "price_deviation");
+    assert.equal(r.result, "ALLOW");
+    assert.equal((r.observed as { reference: string }).reference, "onchain_fallback");
+    assert.ok(r.reason.includes(UNLISTED_NOTE), r.reason);
+    assert.match(r.sourceEndpoint, /token_price/);
   });
 
   it("16. same input + same policy twice -> identical Decision and policy_hash", async () => {

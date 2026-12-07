@@ -147,6 +147,8 @@ export function ruleTradeToLiquidity(ctx: RuleContext): RuleResult {
   return { id: "trade_to_liquidity", result: band(sel.ratioPct, p.allow_max, p.block_above), observed, limit, sourceEndpoint: ep(s), ageSeconds: ageAt(s, ctx.nowMs), reason: `pool chosen by ${sel.method}` };
 }
 
+export const UNLISTED_NOTE = "unlisted token: onchain reference, observed time unknown";
+
 export function rulePriceDeviation(ctx: RuleContext): RuleResult {
   const p = ctx.policy.rules.price_deviation_pct;
   const limit = `ALLOW <= ${p.allow_max}%, BLOCK > ${p.block_above}%`;
@@ -166,14 +168,19 @@ export function rulePriceDeviation(ctx: RuleContext): RuleResult {
   }
   const implied = usdIn / tokensOut;
   const dev = (Math.abs(implied - price.value.priceUsd) / price.value.priceUsd) * 100;
+  // Older snapshots carry no reference: treat as the onchain fallback (no observed time).
+  const reference = price.value.reference ?? "onchain_fallback";
   return {
     id: "price_deviation",
     result: band(dev, p.allow_max, p.block_above),
-    observed: { deviationPct: round(dev), jupiterImpliedUsd: implied, coingeckoUsd: price.value.priceUsd },
+    observed: { deviationPct: round(dev), jupiterImpliedUsd: implied, coingeckoUsd: price.value.priceUsd, reference },
     limit,
     sourceEndpoint: `${ep(price)} vs ${ep(buy)}`,
     ageSeconds: ageAt(price, ctx.nowMs),
-    reason: "Jupiter buy price vs CoinGecko onchain price",
+    reason:
+      reference === "aggregated"
+        ? "Jupiter buy price vs CoinGecko aggregated price"
+        : `Jupiter buy price vs CoinGecko onchain price; ${UNLISTED_NOTE}`,
   };
 }
 

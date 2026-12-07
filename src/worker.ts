@@ -81,6 +81,8 @@ export interface SourceStatusRow {
   httpStatus: number | null;
   error: string | null;
   durationMs: number | null;
+  /** price row only: aggregated | onchain_fallback */
+  reference?: string;
 }
 
 function sourceRow(role: string, s: Sourced<unknown> | null): SourceStatusRow | null {
@@ -121,7 +123,7 @@ export async function runCheck(req: CheckRequest, env: Env): Promise<CheckRespon
   const out: CheckResponse = {
     ...decision,
     sources: [
-      sourceRow("price", snap.price),
+      { ...sourceRow("price", snap.price)!, reference: snap.price.value?.reference ?? (snap.price.source.endpoint === "/simple/price" ? "aggregated" : "onchain_fallback") },
       sourceRow("pools", snap.pools),
       sourceRow("token_info", snap.tokenInfo),
       sourceRow("mint_account", snap.mintAccount),

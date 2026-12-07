@@ -1,5 +1,5 @@
 // Engine types. Pure data; no I/O.
-import type { PoolSummary, TokenInfo } from "../data/coingecko.js";
+import type { PoolSummary, PriceRef, TokenInfo } from "../data/coingecko.js";
 import type { JupiterQuote } from "../data/jupiter.js";
 import type { MintAccount } from "../data/solana-rpc.js";
 import type { Sourced } from "../lib/sourced.js";
@@ -36,7 +36,8 @@ export interface EvidenceSnapshot {
   simulation: boolean;
   mint: string;
   collectedAt: string;
-  price: Sourced<{ priceUsd: number }>;
+  /** reference price: aggregated (listed coin) or onchain token price (unlisted) */
+  price: Sourced<PriceRef>;
   pools: Sourced<PoolSummary[]>;
   /** round trip for the intent amount — the one the decision uses */
   roundTrip: RoundTripEvidence;

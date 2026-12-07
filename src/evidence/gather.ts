@@ -32,10 +32,16 @@ export async function gatherEvidence(intent: TradeIntent, config: AgentGuardConf
   }
 
   // CoinGecko / RPC run alongside the (rate-limited) Jupiter round trip.
+  // Reference price: aggregated /simple/price when the token has a coingecko_coin_id, else onchain token price.
+  const infoP = cg.tokenInfo(intent.mint);
+  const priceP = infoP.then((i) => {
+    const coinId = i.status === "ok" ? i.value?.coingeckoCoinId : null;
+    return coinId ? cg.aggregatedPrice(coinId) : cg.tokenPrice(intent.mint);
+  });
   const [price, pools, tokenInfo, mintAccount, rt] = await Promise.all([
-    cg.tokenPrice(intent.mint),
+    priceP,
     cg.tokenPools(intent.mint),
-    cg.tokenInfo(intent.mint),
+    infoP,
     opts.mintAccount ? opts.mintAccount(intent.mint) : rpc.getMintAccount(intent.mint),
     roundTrip(intent.amountUsd),
   ]);

@@ -50,6 +50,20 @@ export interface TokenInfo {
   holdersLastUpdated: string | null;
   gtScore: number | null;
   gtVerified: boolean | null;
+  /** CoinGecko aggregated coin id (e.g. "wrapped-solana"); null for unlisted tokens */
+  coingeckoCoinId: string | null;
+}
+
+/**
+ * Reference price for the deviation check.
+ * aggregated: /simple/price for the token's coingecko_coin_id (observedAt = last_updated_at).
+ * onchain_fallback: onchain token_price for unlisted tokens (no observed time in the response).
+ */
+export type PriceReference = "aggregated" | "onchain_fallback";
+export interface PriceRef {
+  priceUsd: number;
+  reference: PriceReference;
+  coinId: string | null;
 }
 
 export interface TopHolder {
@@ -115,13 +129,26 @@ export function createCoinGecko(cfg: AgentGuardConfig) {
       );
     },
 
-    async tokenPrice(mint: string): Promise<Sourced<{ priceUsd: number }>> {
+    async tokenPrice(mint: string): Promise<Sourced<PriceRef>> {
       const r = await get(`/onchain/simple/networks/${CG_NETWORK}/token_price/${mint}`);
       const prices: Obj | undefined = r.body?.data?.attributes?.token_prices;
       if (!prices) return sourcedMissing("unavailable", r.ref, r.fetchedAt, { http: r.meta });
       const p = num(prices[mint]);
       if (p === null) return sourcedMissing("unknown", r.ref, r.fetchedAt, { http: r.meta });
-      return sourcedOk({ priceUsd: p }, r.ref, r.fetchedAt, { http: r.meta });
+      return sourcedOk({ priceUsd: p, reference: "onchain_fallback" as const, coinId: null }, r.ref, r.fetchedAt, { http: r.meta });
+    },
+
+    /** Aggregated price for a listed coin; observedAt from last_updated_at (unix seconds). */
+    async aggregatedPrice(coinId: string): Promise<Sourced<PriceRef>> {
+      const r = await get(`/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd&include_last_updated_at=true`);
+      const entry: Obj | undefined = r.body?.[coinId];
+      if (!entry) return sourcedMissing("unavailable", r.ref, r.fetchedAt, { http: r.meta });
+      const p = num(entry.usd);
+      if (p === null) return sourcedMissing("unknown", r.ref, r.fetchedAt, { http: r.meta });
+      const opts: { http: HttpMeta; observedAt?: string } = { http: r.meta };
+      const t = num(entry.last_updated_at);
+      if (t !== null) opts.observedAt = new Date(t * 1000).toISOString();
+      return sourcedOk({ priceUsd: p, reference: "aggregated" as const, coinId }, r.ref, r.fetchedAt, opts);
     },
 
     async tokenPools(mint: string, page = 1): Promise<Sourced<PoolSummary[]>> {
@@ -171,6 +198,7 @@ export function createCoinGecko(cfg: AgentGuardConfig) {
         holdersLastUpdated: lastUpdated,
         gtScore: num(a.gt_score),
         gtVerified: typeof a.gt_verified === "boolean" ? a.gt_verified : null,
+        coingeckoCoinId: typeof a.coingecko_coin_id === "string" && a.coingecko_coin_id ? a.coingecko_coin_id : null,
       };
       const opts: { http: HttpMeta; observedAt?: string } = { http: r.meta };
       if (lastUpdated) opts.observedAt = lastUpdated;
