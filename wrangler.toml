@@ -1,0 +1,16 @@
+# AgentGuard public API (Workers Free plan). No secrets here: keys are Worker secrets.
+name = "agentguard-api"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# Free rate limiting binding: per-IP /check limit (approximate, per Cloudflare location).
+# namespace_id is an account-unique integer chosen for this Worker only.
+[[ratelimits]]
+name = "CHECK_LIMITER"
+namespace_id = "48211"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60

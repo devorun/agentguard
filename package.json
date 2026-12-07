@@ -6,14 +6,17 @@
   "scripts": {
     "check:env": "tsx scripts/check-env.ts",
     "smoke:data": "tsx scripts/smoke-data.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
     "test": "tsx --test \"tests/**/*.test.ts\"",
-    "check": "tsx scripts/check.ts"
+    "check": "tsx scripts/check.ts",
+    "types:worker": "wrangler types",
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.1"
   }
 }

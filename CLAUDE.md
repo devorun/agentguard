@@ -14,6 +14,7 @@ Her oturum önce şunları okur: CLAUDE.md, docs/TASARIM.md, docs/ILERLEME.md.
 - Her görev alt adımlara bölünür, her alt adım ayrı commit ile biter.
 - Bağlam yarıyı geçince yeni alt adıma başlanmaz: commit atılır, docs/ILERLEME.md güncellenir, kullanıcıya yeni görev (alt oturum) önerilir.
 - Yeni oturum işe docs/ILERLEME.md'yi okuyarak başlar.
+- Her yeni prompt ve bağlam devri için alt oturumu Claude Code önerir; kullanıcı onaylayınca orada devam edilir.
 - Tasarım belgesiyle çelişki varsa uygulamadan önce kullanıcıya sorulur.
 - docs altındaki belgelerde commitlenmemiş değişiklik varsa durmadan sıradaki commit'e dahil edilir.
 - Ödeme ya da kredi kartı isteyen hiçbir hesap veya servis açılmaz, ücretli seçeneğe basılmaz.

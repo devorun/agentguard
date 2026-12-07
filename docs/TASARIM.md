@@ -92,3 +92,25 @@ Gerçek swap, kararda LLM, tüm Token-2022 uzantıları, RPC ile holder taramas�
 7. Web paneli (karar ekranı, kaynaklar, makbuz doğrulama, atıf) — yeni özellik ekleme burada biter
 8. Kanıt istatistiği + README + screenshot'lar + son sızıntı kontrolü
 (+ 4–6 düzeltme prompt'u)
+
+## 10. Altyapı (ücretsiz)
+Cloudflare Workers Free plan (2026-12-07'de resmî dokümanlardan doğrulandı; sayfa güncelleme tarihleri 2026-11/12).
+
+| Konu | Free plan değeri | Kaynak |
+|---|---|---|
+| İstek limiti | 100.000 / gün, gece yarısı UTC sıfırlanır; aşılınca Error 1027 | https://developers.cloudflare.com/workers/platform/limits/ , https://developers.cloudflare.com/workers/platform/pricing/ |
+| CPU süresi | HTTP isteği başına 10 ms; fetch beklemesi CPU sayılmaz, süre (wall-clock) limiti yok; aşılırsa Error 1102 | https://developers.cloudflare.com/workers/platform/limits/ |
+| Subrequest | istek başına 50 (Cache API çağrıları da bu kotadan); eşzamanlı giden bağlantı 6 | https://developers.cloudflare.com/workers/platform/limits/ |
+| Bellek | izolat başına 128 MB | https://developers.cloudflare.com/workers/platform/limits/ |
+| Worker boyutu | 64 MiB sıkıştırılmamış | https://developers.cloudflare.com/workers/platform/limits/ |
+| Cache API | Free sütununda var (nesne ≤ 512 MB, istek başına 50 çağrı); içerik sadece o veri merkezinde, çoğaltılmaz. Belge "custom domain'lerde işlevsel" diyor, workers.dev için açık bir ifade yok → canlı test edilir | https://developers.cloudflare.com/workers/runtime-apis/cache/ , https://developers.cloudflare.com/workers/platform/limits/ |
+| Rate limiting | Workers Rate Limiting binding (`[[ratelimits]]`, period 10 ya da 60 s); yaklaşık, her Cloudflare lokasyonunda ayrı sayar, eventually consistent. Sayfada plan kısıtı yazmıyor → deploy'da doğrulanır | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ |
+
+Kararlar:
+- Worker adı `agentguard-api`, `*.workers.dev` üzerinde (custom domain yok, ücretsiz). Mevcut hiçbir Worker / Pages / D1 / KV / secret'a dokunulmaz.
+- Bir /check ≈ 6 subrequest (2 Jupiter + 3 CoinGecko + 1 RPC), `sizes` ile ≈ 10; artı en fazla 2 Cache API çağrısı → 50 sınırının çok altında. İş çoğunlukla ağ beklemesi olduğu için 10 ms CPU sınırına yalnız JSON parse + hash girer.
+- Önbellek: anahtar = mint + amountUsd + sizes, TTL 60 s (politikadaki quote yaşı sınırı). İki katman: izolat belleği + Cache API. Cevap başlığı `x-agentguard-cache: HIT|MISS`.
+- Kota koruması: IP başına dakikada 10 /check (rate limiting binding). Binding yoksa izolat içi sayaç kullanılır; bu sayaç izolatlar arasında paylaşılmaz. Limit aşılırsa 429 + Retry-After.
+- Jupiter ücretsiz planı (2 s'de 1 istek) izolat içinde sıraya konur; farklı izolatlar aynı anda Jupiter'e gidebilir → 429/timeout olursa karar zaten MANUAL_CONFIRM (rota yok sayılmaz).
+- Anahtarlar Worker secret'ı olarak stdin ile yüklenir; wrangler.toml'da sır yok. `.wrangler/` git'te ignore.
+- API ham CoinGecko cevabı döndürmez: karar, kural sonuçları, gerekçe için türetilmiş değerler (kayıp %, oran %, sapma %, yaş) ve atıf alanı.
