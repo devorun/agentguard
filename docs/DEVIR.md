@@ -18,4 +18,5 @@
   - Public Solana RPC Workers'ı 403 ile engelliyor → Worker PublicNode kullanır; mint hesabı 10 dk önbellekte.
   - Önbellek 60 s, iki katman (izolat belleği + Cache API; Cache API workers.dev'de canlı deneyle çalıştığı doğrulandı). Rate limit: binding, IP başına 10/dk, yaklaşık.
   - Ücretsiz plan sınırları: 100k istek/gün, 10 ms CPU/istek (fetch beklemesi sayılmaz), 50 subrequest/istek. Kaynaklar TASARIM §10'da.
-  - Açık karar: SOL'de CoinGecko onchain fiyatı sahte yüksek-reserve havuzdan geliyor (bkz. ILERLEME "SOL fiyat sapması kök nedeni"); fiyat referansı değişikliği kullanıcı onayı bekliyor.
+  - Referans fiyat: listelenmiş tokenda aggregated /simple/price (observedAt = last_updated_at), listelenmemişte onchain token_price ("unlisted token: onchain reference, observed time unknown"); sources'ta reference = aggregated | onchain_fallback. Neden: onchain wSOL fiyatı sahte yüksek-reserve havuzdan geliyordu (TASARIM §3.3).
+  - PublicNode ücretsiz uç noktası ara sıra 429 veriyor; sık olursa Helius (kullanıcı anahtarı) değerlendirilecek.

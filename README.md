@@ -29,7 +29,7 @@ Response (abridged):
   "decision": "ALLOW | MANUAL_CONFIRM | BLOCK",
   "rules": [{ "id": "sell_route", "result": "ALLOW", "observed": {}, "limit": "...", "sourceEndpoint": "...", "ageSeconds": 1, "reason": "..." }],
   "policy_version": "...", "policy_hash": "...", "engine_version": "...",
-  "sources": [{ "role": "mint_account", "provider": "solana-rpc", "status": "ok", "httpStatus": 200 }],
+  "sources": [{ "role": "price", "provider": "coingecko", "endpoint": "/simple/price", "status": "ok", "reference": "aggregated" }],
   "sizeTable": [{ "amountUsd": 100, "lossPct": 0.02 }],
   "network": { "reads": "solana-mainnet" },
   "attribution": { "coingecko": { "text": "Powered by Coingecko API", "url": "https://www.coingecko.com/en/api/" } }
@@ -40,6 +40,7 @@ Response (abridged):
 - Responses contain the decision, per-rule results and derived values (loss %, ratio %, deviation %, ages) — never raw provider responses.
 - Missing, stale or unavailable evidence is never `ALLOW`. `ALLOW` means the intent does not violate the policy with the evidence available; it is not a safety claim and not an executed trade.
 - Errors: `400` invalid body (with details), `404` unknown path, `405` wrong method, `429` rate limit (10 `/check` per minute per IP, approximate; `Retry-After`), `500` evidence gathering failed (treat as not allowed).
+- Price deviation uses CoinGecko's aggregated price when the token has a CoinGecko coin id (`reference: aggregated`); unlisted tokens fall back to the onchain token price (`reference: onchain_fallback`, observed time unknown).
 - Cache: identical `mint + amountUsd + sizes` within 60 s is served from cache; header `x-agentguard-cache: HIT|MISS`.
 
 Data: [Powered by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) · quotes by Jupiter · mint accounts via Solana mainnet RPC.

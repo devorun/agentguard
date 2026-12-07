@@ -52,10 +52,12 @@
 - Rate limit: yaklaşık; 429 + Retry-After: 60 ~13–15. istekte.
 - Ham CoinGecko alanı yok (anahtar taraması). check:env PASS, testler 36/36, iki typecheck temiz.
 
-### SOL fiyat sapması kök nedeni (uygulanmadı, kullanıcı onayı bekliyor)
+### SOL fiyat sapması kök nedeni → çözüldü (463e3e9, kullanıcı kararı: aggregated referans; TASARIM §3.3)
 - CoinGecko onchain `/onchain/simple/networks/solana/token_price/<wSOL>` = 61.2135 $; bu değer 2026-12-06'da açılmış, reserve'ü 1,84 milyar $ görünen "MONERO / SOL" raydium-clmm havuzunun SOL fiyatıyla birebir aynı ve 90 s boyunca hiç değişmedi (cevapta zaman damgası yok → yaş kuralı fetchedAt'e göre "taze" sayıyor).
 - Karşılaştırma: aggregated `/simple/price?ids=wrapped-solana` 59,54 $ (last_updated_at canlı); Jupiter alım 59,59 $; gerçek SOL/USDC havuzları (orca/raydium/meteora) 59,45–59,65 $.
-- Sonuç: onchain token fiyatı sahte yüksek-reserve havuzlardan etkileniyor (Prompt 1'de görülen aynı olgu). Öneri raporda; politika değişmedi.
+- Sonuç: onchain token fiyatı sahte yüksek-reserve havuzlardan etkileniyor (Prompt 1'de görülen aynı olgu). Uygulama: listelenmiş tokenlarda aggregated /simple/price, listelenmemişlerde onchain fallback; eşikler aynı. Testler 38/38.
+- PublicNode bazen 429 dönüyor (paylaşımlı kota) → o istekte Token-2022 kuralları MANUAL_CONFIRM.
+- Canlı (Worker, 19:22 UTC): SOL $1000 → ALLOW, MISS ~2,2 s, referans aggregated, sapma %0,055. Listelenmemiş pump.fun tokenı → reference onchain_fallback, BLOCK.
 
 ## Sıradaki
-Prompt 4 — Mallory cron döngüsü + karar kaydı. Önce kullanıcının SOL fiyat referansı kararı (öneri: seçilen havuzun fiyatı / aggregated fiyat).
+Prompt 4 — Mallory cron döngüsü + karar kaydı.

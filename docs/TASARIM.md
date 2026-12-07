@@ -29,7 +29,7 @@ Dosya: policy/default.json (policy_version alanı taşır; policy_hash = canonic
 | Satış rotası (token → USDC quote) | var | — | yok |
 | Gidiş-dönüş kaybı | ≤ %3 | %3–10 | > %10 |
 | İşlem tutarı / havuz likiditesi | ≤ %2 | %2–10 | > %10 |
-| CoinGecko ↔ Jupiter fiyat sapması | ≤ %2 | %2–5 | > %5 |
+| CoinGecko referans fiyatı ↔ Jupiter alım fiyatı sapması (§3.3) | ≤ %2 | %2–5 | > %5 |
 | Kaynak çelişkisi: oran ≤ %2 ama kayıp > %3 | — | "sources disagree" | — |
 | Freeze authority (RPC esas) | yok ya da izin listesinde | — | var ve izin listesi dışı |
 | Mint authority (RPC esas) | yok | var | — |
@@ -55,6 +55,12 @@ Dosya: policy/default.json (policy_version alanı taşır; policy_hash = canonic
 - Rota RFQ ise ya da ammKey CoinGecko'da yoksa: en yüksek 24 saatlik hacimli havuz ("fallback_top_volume").
 - En yüksek reserve_in_usd ASLA tek başına seçim kriteri değildir (Prompt 1'de birkaç günlük havuzlarda milyar $ görünen reserve_in_usd gözlendi).
 - Seçim yöntemi karara yazılır. Havuz bulunamazsa ya da reserve_in_usd null ise oran unknown → MANUAL_CONFIRM.
+
+### 3.3 Referans fiyat (fiyat sapması kuralı için)
+- Token info'da `coingecko_coin_id` varsa referans = CoinGecko aggregated `/simple/price?ids=<id>&vs_currencies=usd&include_last_updated_at=true`; veri yaşı `last_updated_at`'ten gelir (reference = "aggregated").
+- Yoksa (listelenmemiş token) onchain `/onchain/simple/networks/solana/token_price/<mint>`; reason: "unlisted token: onchain reference, observed time unknown" (reference = "onchain_fallback"). Token info alınamazsa da bu yola düşülür; o durumda age_token_info kuralı zaten MANUAL_CONFIRM verir.
+- Aggregated fiyat alınamazsa onchain'e düşülmez: fiyat unavailable → MANUAL_CONFIRM.
+- Gerekçe (2026-12-07, kullanıcı kararı): onchain wSOL fiyatı, reserve'ü sahte görünen (1,84 milyar $) yeni bir havuzun donmuş fiyatıyla birebir aynıydı (61,21 $ vs aggregated 59,54 $, Jupiter 59,59 $). Seçilen havuzun fiyatı döngüsel olurdu (quote'un geçtiği havuzla kıyas) ve sahte fiyatı yakalayamazdı. Eşikler değişmedi.
 
 ## 4. Exitability (ana farklılaştırıcı)
 - 100 / 1.000 / 10.000 $ için: USDC → token alım quote'u, dönen token miktarıyla token → USDC geri satış quote'u. loss% = (in − out) / in × 100.
@@ -112,6 +118,7 @@ Kararlar:
 - Önbellek: anahtar = mint + amountUsd + sizes, TTL 60 s (politikadaki quote yaşı sınırı). İki katman: izolat belleği + Cache API. Cevap başlığı `x-agentguard-cache: HIT|MISS`, `x-agentguard-cache-layer: memory|edge|inflight`.
   - Cache API'nin workers.dev'de çalışıp çalışmadığını dokümanlar açıkça söylemiyor (yalnız custom domain'lerin "functional cache operations"a sahip olduğu yazıyor). Canlı deneyle doğrulandı (2026-12-07): yeni versiyon deploy edilip izolat belleği boşken aynı istek 60 s içinde `layer=edge` HIT döndü. Cache API veri merkezine yereldir.
 - Mint hesabı (RPC) izolat belleğinde mint başına 10 dk tutulur; sadece başarılı okumalar. Sourced'ın fetchedAt'i korunur, raporlanan yaş dürüst kalır.
+- PublicNode ücretsiz uç noktası paylaşımlı Cloudflare IP'lerinde zaman zaman 429 "Rate limit exceeded" döndürüyor (canlıda görüldü); bu durumda Token-2022 kuralları MANUAL_CONFIRM olur (fail-closed). Sık görülürse kişisel anahtarlı ücretsiz RPC'ye (ör. Helius) geçilir.
 - Solana RPC: public `api.mainnet-beta.solana.com` Cloudflare çıkışını HTTP 403 ile engelliyor ("Your IP or provider is blocked from this endpoint"). Worker anahtarsız PublicNode (`https://solana-rpc.publicnode.com`, wrangler.toml [vars]) kullanır; yerel script'ler .env'deki SOLANA_RPC_URL'i (varsayılan public RPC) kullanmaya devam eder.
 - Kota koruması: IP başına dakikada 10 /check (rate limiting binding; Free planda deploy edildi ve çalışıyor). Sayaç yaklaşık ve gecikmeli senkronlanıyor: canlıda 429 ilk olarak ~13–15. istekte geldi. Binding yoksa izolat içi sayaç kullanılır; bu sayaç izolatlar arasında paylaşılmaz. Limit aşılırsa 429 + Retry-After: 60.
 - Jupiter ücretsiz planı (2 s'de 1 istek) izolat içinde sıraya konur; farklı izolatlar aynı anda Jupiter'e gidebilir → 429/timeout olursa karar zaten MANUAL_CONFIRM (rota yok sayılmaz).
