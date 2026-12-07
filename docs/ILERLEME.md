@@ -3,7 +3,7 @@
 - [x] A Git + belgeler
 - [x] B İskelet + boş .env (kullanıcı doldurur)
 - [x] C check-env
-- [ ] D Veri adaptörleri
+- [x] D Veri adaptörleri
 - [ ] E smoke-data
 - [ ] F Rapor
 ## Sıradaki

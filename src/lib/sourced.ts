@@ -28,14 +28,17 @@ export interface Sourced<T> {
   fetchedAt: string;
   /** ISO time the provider says the data was observed (e.g. last_updated), if any. */
   observedAt?: string;
-  /** now - (observedAt ?? fetchedAt), in seconds, at creation time. */
-  ageSeconds: number;
+  /**
+   * now - (observedAt ?? fetchedAt), in seconds, at creation time.
+   * null = age cannot be determined (unparseable timestamp); such data is never treated as fresh.
+   */
+  ageSeconds: number | null;
   http?: HttpMeta;
 }
 
-function ageFrom(fetchedAt: string, observedAt?: string): number {
+function ageFrom(fetchedAt: string, observedAt?: string): number | null {
   const base = Date.parse(observedAt ?? fetchedAt);
-  if (Number.isNaN(base)) return 0;
+  if (Number.isNaN(base)) return null;
   return Math.max(0, Math.round((Date.now() - base) / 1000));
 }
 
@@ -75,8 +78,24 @@ export function sourcedMissing<T>(
   return out;
 }
 
-/** Marks an ok value as stale if older than maxAgeSeconds. Never upgrades a missing value. */
+/**
+ * Marks an ok value as stale if older than maxAgeSeconds or if its age is unknown (null).
+ * Never upgrades a missing value.
+ */
 export function withStaleness<T>(s: Sourced<T>, maxAgeSeconds: number): Sourced<T> {
-  if (s.status === "ok" && s.ageSeconds > maxAgeSeconds) return { ...s, status: "stale" };
+  if (s.status !== "ok") return s;
+  if (s.ageSeconds === null || s.ageSeconds > maxAgeSeconds) return { ...s, status: "stale" };
   return s;
 }
+
+/** Parses a numeric string/number; anything non-finite or missing becomes null (never 0). */
+export function num(x: unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x === "string" && x.trim() !== "") {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+export const nowIso = () => new Date().toISOString();
