@@ -15,7 +15,8 @@ namespace_id = "48211"
   limit = 10
   period = 60
 
-# Public mainnet RPC that accepts Cloudflare egress (api.mainnet-beta.solana.com returns 403 to Workers).
-# Keyless, read-only; not a secret.
+# Primary RPC (SOLANA_RPC_URL, embeds a provider key) is a Worker secret, never here.
+# Keyless fallback, used on 429 / 5xx / timeout of the primary. Not a secret.
+# (api.mainnet-beta.solana.com returns 403 to Workers.)
 [vars]
-SOLANA_RPC_URL = "https://solana-rpc.publicnode.com"
+SOLANA_RPC_FALLBACK_URL = "https://solana-rpc.publicnode.com"

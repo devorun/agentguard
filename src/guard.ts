@@ -110,13 +110,13 @@ export async function allowRequest(limiter: RateLimit | undefined, ip: string): 
   return { ok: w.count <= RATE_LIMIT.limit, via: "isolate" };
 }
 
-// Mint accounts rarely change: successful RPC reads are kept per isolate for 10 minutes (keyed by RPC URL + mint).
+// Mint accounts rarely change: successful RPC reads are kept per isolate for 10 minutes (keyed by mint).
 // The returned Sourced keeps its original fetchedAt, so reported ages stay honest.
 export const MINT_CACHE_TTL_SECONDS = 600;
 const mintCache = new Map<string, { v: Sourced<MintAccount>; at: number }>();
-export function cachedMintAccount(rpcUrl: string, load: (mint: string) => Promise<Sourced<MintAccount>>) {
+export function cachedMintAccount(load: (mint: string) => Promise<Sourced<MintAccount>>) {
   return async (mint: string): Promise<Sourced<MintAccount>> => {
-    const key = `${rpcUrl}|${mint}`;
+    const key = mint;
     const hit = mintCache.get(key);
     if (hit && Date.now() - hit.at < MINT_CACHE_TTL_SECONDS * 1000) return hit.v;
     const v = await load(mint);

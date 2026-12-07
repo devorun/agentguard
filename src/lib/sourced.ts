@@ -18,6 +18,8 @@ export interface HttpMeta {
   durationMs: number;
   retried: boolean;
   error?: string;
+  /** which configured endpoint answered (RPC failover); never the URL itself */
+  via?: "primary" | "fallback";
 }
 
 export interface Sourced<T> {

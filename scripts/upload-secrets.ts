@@ -1,4 +1,5 @@
-// npm run secrets:upload — reads the three keys from .env and pipes them to `wrangler secret bulk` via stdin.
+// npm run secrets:upload — reads the keys from .env and pipes them to `wrangler secret bulk` via stdin.
+// SOLANA_RPC_URL (may embed a provider key) is uploaded too when it is set to a custom URL.
 // Values are never printed, logged or written to disk; only names and lengths are shown.
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
@@ -15,6 +16,11 @@ for (const n of NAMES) {
   else missing.push(n);
 }
 for (const n of NAMES) console.log(`${n}: ${describeSecret(env[n])}`);
+const rpc = env.SOLANA_RPC_URL?.trim();
+if (rpc && rpc !== "https://api.mainnet-beta.solana.com") {
+  payload.SOLANA_RPC_URL = rpc;
+  console.log(`SOLANA_RPC_URL: ${describeSecret(rpc)} (custom, uploaded as secret)`);
+}
 if (missing.length) {
   console.error(`missing in .env: ${missing.join(", ")} — nothing uploaded`);
   process.exitCode = 1;

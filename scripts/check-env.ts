@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { urlSecrets } from "../src/data/solana-rpc.js";
 import { ENV_PATH, ROOT, describeSecret, readEnvFile } from "./lib/env.js";
 
 const SECRET_KEYS = ["COINGECKO_API_KEY", "JUPITER_API_KEY"] as const;
@@ -79,8 +80,10 @@ for (const k of SECRET_KEYS) {
   const v = env[k]?.trim();
   if (v && v.length >= 8) secrets.push({ name: k, value: v });
 }
-// A custom RPC URL may embed a provider key.
-if (rpc && rpc !== PUBLIC_RPC) secrets.push({ name: "SOLANA_RPC_URL", value: rpc });
+// A custom RPC URL may embed a provider key: scan for the whole URL and for its key-bearing parts.
+if (rpc && rpc !== PUBLIC_RPC) {
+  for (const part of urlSecrets(rpc)) secrets.push({ name: "SOLANA_RPC_URL", value: part });
+}
 
 const files = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
   .out.split("\0")

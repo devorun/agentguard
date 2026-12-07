@@ -59,5 +59,9 @@
 - PublicNode bazen 429 dönüyor (paylaşımlı kota) → o istekte Token-2022 kuralları MANUAL_CONFIRM.
 - Canlı (Worker, 19:22 UTC): SOL $1000 → ALLOW, MISS ~2,2 s, referans aggregated, sapma %0,055. Listelenmemiş pump.fun tokenı → reference onchain_fallback, BLOCK.
 
+### RPC: Helius birincil + PublicNode yedek (2026-12-08)
+- Failover: 429 / 5xx / timeout → yedek; 400 vb. → yedek denenmez; ikisi de başarısızsa fail-closed. Testler tests/rpc-failover.test.ts (stub fetch), toplam 43/43.
+- Canlı: SOL $1000 → ALLOW, MISS ~2,3 s, mint_account rpc=primary 200. Cevaplarda RPC URL/anahtar yok. check:env PASS (4 secret değeri taranıyor).
+
 ## Sıradaki
 Prompt 4 — Mallory cron döngüsü + karar kaydı.

@@ -83,6 +83,8 @@ export interface SourceStatusRow {
   durationMs: number | null;
   /** price row only: aggregated | onchain_fallback */
   reference?: string;
+  /** mint_account row only: which RPC answered (no URL) */
+  rpc?: "primary" | "fallback";
 }
 
 function sourceRow(role: string, s: Sourced<unknown> | null): SourceStatusRow | null {
@@ -96,6 +98,7 @@ function sourceRow(role: string, s: Sourced<unknown> | null): SourceStatusRow | 
     httpStatus: s.http?.httpStatus ?? null,
     error: s.http?.error ?? null,
     durationMs: s.http?.durationMs ?? null,
+    ...(s.http?.via ? { rpc: s.http.via } : {}),
   };
 }
 
@@ -116,7 +119,7 @@ export async function runCheck(req: CheckRequest, env: Env): Promise<CheckRespon
   const intent: TradeIntent = { mint: req.mint, side: "buy", amountUsd: req.amountUsd };
   const t0 = Date.now();
   const rpc = createSolanaRpc(cfg);
-  const mintAccount = cachedMintAccount(cfg.solana.rpcUrl, (m) => rpc.getMintAccount(m));
+  const mintAccount = cachedMintAccount((m) => rpc.getMintAccount(m));
   const snap = await gatherEvidence(intent, cfg, req.sizes ? { sizesUsd: SIZES_USD, mintAccount } : { mintAccount });
   const evidenceMs = Date.now() - t0;
   const decision = await evaluate(intent, snap, policy, new Date().toISOString());

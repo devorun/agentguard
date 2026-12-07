@@ -54,6 +54,8 @@ export interface HttpRequest {
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;
+  /** retry once on HTTP 429 (default true); off when the caller has its own failover */
+  retry429?: boolean;
 }
 
 export interface HttpResult<T = unknown> {
@@ -95,7 +97,7 @@ export async function httpJson<T = unknown>(req: HttpRequest): Promise<HttpResul
   let retried = false;
   let { res, error } = await once(req);
 
-  if (res && res.status === 429) {
+  if (res && res.status === 429 && req.retry429 !== false) {
     await sleep(retryAfterMs(res, req.provider));
     retried = true;
     ({ res, error } = await once(req));

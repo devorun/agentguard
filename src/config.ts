@@ -15,7 +15,10 @@ export interface AgentGuardConfig {
     baseUrl: string;
   };
   solana: {
+    /** primary RPC; may embed a provider key (Worker secret / .env), never logged or returned */
     rpcUrl: string;
+    /** optional keyless fallback, used on 429 / 5xx / timeout of the primary */
+    fallbackRpcUrl: string | null;
   };
 }
 
@@ -52,6 +55,7 @@ export function loadConfig(env: Record<string, string | undefined>): AgentGuardC
     },
     solana: {
       rpcUrl: clean(env.SOLANA_RPC_URL) ?? DEFAULT_RPC,
+      fallbackRpcUrl: clean(env.SOLANA_RPC_FALLBACK_URL),
     },
   };
 }

@@ -32,20 +32,56 @@ export interface MintAccount {
 
 type Obj = Record<string, any>;
 
-export function createSolanaRpc(cfg: AgentGuardConfig) {
-  const url = cfg.solana.rpcUrl;
+/** Parts of an RPC URL that may carry a provider key: query values and long path segments. */
+export function urlSecrets(url: string): string[] {
+  try {
+    const u = new URL(url);
+    const parts = [...u.searchParams.values(), ...u.pathname.split("/")];
+    return [url, ...parts.filter((p) => p.length >= 16)];
+  } catch {
+    return [url];
+  }
+}
 
-  async function call(method: string, params: unknown[]) {
+/** Removes any key-bearing part of the configured URLs from provider error text. */
+function scrub(text: string, secrets: string[]): string {
+  let out = text;
+  for (const s of secrets) if (s) out = out.split(s).join("[redacted]");
+  return out;
+}
+
+/** Primary failed in a way a second endpoint may fix: rate limit, server error, timeout / network. */
+export function shouldFailover(httpStatus: number | null): boolean {
+  return httpStatus === null || httpStatus === 429 || httpStatus >= 500;
+}
+
+export function createSolanaRpc(cfg: AgentGuardConfig) {
+  const endpoints: { via: "primary" | "fallback"; url: string }[] = [{ via: "primary", url: cfg.solana.rpcUrl }];
+  if (cfg.solana.fallbackRpcUrl && cfg.solana.fallbackRpcUrl !== cfg.solana.rpcUrl) endpoints.push({ via: "fallback", url: cfg.solana.fallbackRpcUrl });
+  const secrets = endpoints.flatMap((e) => urlSecrets(e.url));
+
+  async function callOne(url: string, via: "primary" | "fallback", method: string, params: unknown[], retry429 = true) {
     const r = await httpJson<Obj>({
       provider: "solana-rpc",
       url,
+      retry429,
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });
-    const meta = { ...r.meta };
+    const meta = { ...r.meta, via };
     if (r.body?.error) meta.error = `rpc error ${r.body.error.code ?? ""}: ${String(r.body.error.message ?? "").slice(0, 200)}`;
+    if (meta.error) meta.error = scrub(meta.error, secrets);
     return { ok: r.ok && !r.body?.error, result: r.body?.result as Obj | undefined, meta, fetchedAt: nowIso() };
+  }
+
+  /** Primary first; on 429 / 5xx / timeout the fallback (if configured). Other failures are final. */
+  async function call(method: string, params: unknown[]) {
+    const fb = endpoints[1];
+    // With a fallback configured, a 429 on the primary fails over at once instead of waiting to retry.
+    let res = await callOne(endpoints[0]!.url, "primary", method, params, !fb);
+    if (!res.ok && fb && shouldFailover(res.meta.httpStatus)) res = await callOne(fb.url, "fallback", method, params);
+    return res;
   }
 
   return {

@@ -13,10 +13,10 @@
 - Çalışma düzeni: kodu Claude Code yazar; her büyük adım yeni oturumda; her prompt OTURUM KURALI ile başlar.
 - Prompt 3 kararları (2026-12-07):
   - Worker: `agentguard-api`, URL https://agentguard-api.devorun.workers.dev (Workers Free, workers.dev, custom domain yok). AgentScore kaynaklarına dokunulmadı.
-  - Secret'lar: COINGECKO_API_KEY, COINGECKO_PLAN, JUPITER_API_KEY — `npm run secrets:upload` (wrangler secret bulk, stdin; değerler yazdırılmaz). wrangler.toml'da sır yok; sadece SOLANA_RPC_URL (PublicNode, anahtarsız) [vars]'ta.
+  - Secret'lar: COINGECKO_API_KEY, COINGECKO_PLAN, JUPITER_API_KEY — `npm run secrets:upload` (wrangler secret bulk, stdin; değerler yazdırılmaz). wrangler.toml'da sır yok; sadece SOLANA_RPC_FALLBACK_URL (PublicNode, anahtarsız) [vars]'ta.
   - Wrangler girişi: Claude kabuğundan non-interactive login olmuyor → `wrangler login` Terminal panelinde çalıştırılır, kullanıcı tarayıcıda onaylar (~2 dk zaman aşımı).
   - Public Solana RPC Workers'ı 403 ile engelliyor → Worker PublicNode kullanır; mint hesabı 10 dk önbellekte.
   - Önbellek 60 s, iki katman (izolat belleği + Cache API; Cache API workers.dev'de canlı deneyle çalıştığı doğrulandı). Rate limit: binding, IP başına 10/dk, yaklaşık.
   - Ücretsiz plan sınırları: 100k istek/gün, 10 ms CPU/istek (fetch beklemesi sayılmaz), 50 subrequest/istek. Kaynaklar TASARIM §10'da.
   - Referans fiyat: listelenmiş tokenda aggregated /simple/price (observedAt = last_updated_at), listelenmemişte onchain token_price ("unlisted token: onchain reference, observed time unknown"); sources'ta reference = aggregated | onchain_fallback. Neden: onchain wSOL fiyatı sahte yüksek-reserve havuzdan geliyordu (TASARIM §3.3).
-  - PublicNode ücretsiz uç noktası ara sıra 429 veriyor; sık olursa Helius (kullanıcı anahtarı) değerlendirilecek.
+  - RPC (2026-12-08): birincil Helius (`.env` SOLANA_RPC_URL, anahtar içerir → Worker secret, `npm run secrets:upload` ile), yedek PublicNode ([vars] SOLANA_RPC_FALLBACK_URL). 429/5xx/timeout → yedek. sources'ta `rpc: primary|fallback`. check:env sızıntı taraması URL'nin kendisini ve api-key değerini ayrı ayrı arar.
