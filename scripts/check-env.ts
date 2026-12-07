@@ -1,0 +1,89 @@
+// npm run check:env — environment and leak hygiene. Never prints secret values.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import { ENV_PATH, ROOT, describeSecret, readEnvFile } from "./lib/env.js";
+
+const SECRET_KEYS = ["COINGECKO_API_KEY", "JUPITER_API_KEY"] as const;
+const PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
+const SECRET_NAME = /KEY|SECRET|TOKEN|PRIVATE|SEED|PASSWORD/i;
+
+type Row = { check: string; pass: boolean; detail: string };
+const rows: Row[] = [];
+const add = (check: string, pass: boolean, detail = "") => rows.push({ check, pass, detail });
+
+function git(args: string[]): { code: number; out: string } {
+  try {
+    const out = execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return { code: 0, out };
+  } catch (e) {
+    const err = e as { status?: number; stdout?: string };
+    return { code: err.status ?? 1, out: err.stdout ?? "" };
+  }
+}
+
+// 1. .env exists (existence only)
+add(".env exists", existsSync(ENV_PATH));
+
+// 2. .env is ignored
+add(".env ignored (git check-ignore)", git(["check-ignore", "-q", ".env"]).code === 0);
+
+// 3. .env not tracked
+add(".env not tracked (git ls-files)", git(["ls-files", ".env"]).out.trim() === "");
+
+// 4. .env.example has no secret with an assigned value
+const examplePath = resolve(ROOT, ".env.example");
+if (existsSync(examplePath)) {
+  const assigned = readFileSync(examplePath, "utf8")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"))
+    .map((l) => {
+      const i = l.indexOf("=");
+      return { name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+    })
+    .filter((kv) => SECRET_NAME.test(kv.name) && kv.value !== "");
+  add(".env.example has no secret values", assigned.length === 0, assigned.map((a) => a.name).join(", "));
+} else {
+  add(".env.example has no secret values", false, ".env.example missing");
+}
+
+// 5. fixtures/ ignored
+add("fixtures/ ignored", git(["check-ignore", "-q", "fixtures/probe.json"]).code === 0);
+
+// 6. keys present
+const env = readEnvFile();
+for (const k of SECRET_KEYS) {
+  const d = describeSecret(env[k]);
+  add(`${k}`, d !== "MISSING", d);
+}
+const rpc = env.SOLANA_RPC_URL?.trim();
+add("SOLANA_RPC_URL", true, rpc ? (rpc === PUBLIC_RPC ? "set (public default)" : `set (custom, len=${rpc.length})`) : "default");
+
+// 7. leak scan over every non-ignored file (tracked + untracked), node_modules excluded
+const secrets: { name: string; value: string }[] = [];
+for (const k of SECRET_KEYS) {
+  const v = env[k]?.trim();
+  if (v && v.length >= 8) secrets.push({ name: k, value: v });
+}
+// A custom RPC URL may embed a provider key.
+if (rpc && rpc !== PUBLIC_RPC) secrets.push({ name: "SOLANA_RPC_URL", value: rpc });
+
+const files = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+  .out.split("\0")
+  .filter((f) => f && !f.startsWith("node_modules/"));
+const leaks: string[] = [];
+for (const f of files) {
+  const p = resolve(ROOT, f);
+  if (!existsSync(p) || !statSync(p).isFile()) continue;
+  const content = readFileSync(p, "latin1");
+  for (const s of secrets) if (content.includes(s.value)) leaks.push(`${f} (${s.name})`);
+}
+add(`leak scan (${files.length} files, ${secrets.length} secrets)`, leaks.length === 0, leaks.length ? `leak: yes — ${leaks.join(", ")}` : "leak: no");
+
+// Output
+const w = Math.max(...rows.map((r) => r.check.length));
+for (const r of rows) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.check.padEnd(w)}  ${r.detail}`);
+const failed = rows.filter((r) => !r.pass).length;
+console.log(failed ? `\n${failed} check(s) FAILED` : "\nall checks PASS");
+process.exit(failed ? 1 : 0);
