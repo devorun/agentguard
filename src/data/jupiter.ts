@@ -6,6 +6,16 @@ import type { AgentGuardConfig } from "../config.js";
 import { httpJson } from "../lib/http.js";
 import { num, nowIso, sourcedMissing, sourcedOk, type Sourced, type SourceRef } from "../lib/sourced.js";
 
+export interface RouteLeg {
+  /** pool / AMM account (for RFQ: the maker) */
+  ammKey: string;
+  label: string | null;
+  inputMint: string;
+  outputMint: string;
+  percent: number | null;
+  bps: number | null;
+}
+
 export interface JupiterQuote {
   inputMint: string;
   outputMint: string;
@@ -21,6 +31,7 @@ export interface JupiterQuote {
   /** number as returned; observed to be a percentage (priceImpactPct × 100) */
   priceImpact: number | null;
   routeLabels: string[];
+  routeLegs: RouteLeg[];
   swapType: string | null;
   router: string | null;
   mode: string | null;
@@ -68,6 +79,18 @@ export function createJupiter(cfg: AgentGuardConfig) {
         priceImpactPct: typeof b.priceImpactPct === "string" ? b.priceImpactPct : null,
         priceImpact: num(b.priceImpact),
         routeLabels,
+        routeLegs: Array.isArray(b.routePlan)
+          ? b.routePlan
+              .filter((s: Obj) => typeof s?.swapInfo?.ammKey === "string")
+              .map((s: Obj) => ({
+                ammKey: s.swapInfo.ammKey,
+                label: typeof s.swapInfo.label === "string" ? s.swapInfo.label : null,
+                inputMint: String(s.swapInfo.inputMint ?? ""),
+                outputMint: String(s.swapInfo.outputMint ?? ""),
+                percent: num(s.percent),
+                bps: num(s.bps),
+              }))
+          : [],
         swapType: b.swapType ?? null,
         router: b.router ?? null,
         mode: b.mode ?? null,

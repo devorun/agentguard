@@ -45,6 +45,8 @@ export interface TokenInfo {
   freezeAuthority: Flag;
   isHoneypot: Flag;
   holdersCount: number | null;
+  /** holders.distribution_percentage.top_10, null if absent */
+  top10Pct: number | null;
   holdersLastUpdated: string | null;
   gtScore: number | null;
   gtVerified: boolean | null;
@@ -165,6 +167,7 @@ export function createCoinGecko(cfg: AgentGuardConfig) {
         freezeAuthority: flag(a.freeze_authority),
         isHoneypot: flag(a.is_honeypot),
         holdersCount: num(a.holders?.count),
+        top10Pct: num(a.holders?.distribution_percentage?.top_10),
         holdersLastUpdated: lastUpdated,
         gtScore: num(a.gt_score),
         gtVerified: typeof a.gt_verified === "boolean" ? a.gt_verified : null,
