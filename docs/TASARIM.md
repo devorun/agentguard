@@ -21,6 +21,41 @@ Due-diligence ajanı, token tarayıcı ya da fiyat kontrol aracı DEĞİLDİR. F
 - Fail-closed: eksik / eski / unknown / timeout asla ALLOW değildir; politikaya göre MANUAL_CONFIRM ya da BLOCK. "AgentGuard does not confuse missing evidence with safe evidence."
 - ALLOW'un anlamı: "Niyet, tanımlı politikayı mevcut verilerle ihlal etmiyor." "Token güvenli" denmez. ALLOW "trade executed" diye gösterilmez.
 
+### 3.1 Varsayılan politika
+Dosya: policy/default.json (policy_version alanı taşır; policy_hash = canonical JSON'un SHA-256'sı).
+
+| Kural | ALLOW | MANUAL_CONFIRM | BLOCK |
+|---|---|---|---|
+| Satış rotası (token → USDC quote) | var | — | yok |
+| Gidiş-dönüş kaybı | ≤ %3 | %3–10 | > %10 |
+| İşlem tutarı / havuz likiditesi | ≤ %2 | %2–10 | > %10 |
+| CoinGecko ↔ Jupiter fiyat sapması | ≤ %2 | %2–5 | > %5 |
+| Kaynak çelişkisi: oran ≤ %2 ama kayıp > %3 | — | "sources disagree" | — |
+| Freeze authority (RPC esas) | yok ya da izin listesinde | — | var ve izin listesi dışı |
+| Mint authority (RPC esas) | yok | var | — |
+| is_honeypot | "no" | "unknown" ve çıkış kanıtı yok | "yes" |
+| transferHook | yok ya da programId ve authority null | programId dolu ya da authority var | — |
+| permanentDelegate | yok | var | — |
+| nonTransferable | yok | — | var |
+| Bilinmeyen Token-2022 uzantısı | — | var | — |
+| transferFeeConfig ücret oranı | ≤ %3 | %3–10 | > %10 |
+| İlk 10 holder payı (CG holders.distribution_percentage.top_10) | ≤ %50 ya da muaf varlık (SOL/wSOL, USDC, USDT) | > %50 | — |
+| Veri yaşı: quote ≤ 60 sn, fiyat/havuz ≤ 15 dk, token info/holders ≤ 7 gün | sınır içinde | aşılmış / unknown / unavailable | — |
+
+- İzin listesi (sadece freeze authority istisnası): USDC, USDT. İkisinin de freeze ve mint authority'si açık (RPC, 2026-12-07).
+- Holder yoğunlaşması kuralı yerleşik varlıklara (SOL/wSOL, USDC, USDT) uygulanmaz; diğer tokenlarda %50 eşiği geçerli. Kuralın reason metni şu notu taşır: "top holders may include pool/exchange accounts (CoinGecko Beta data)".
+- Zararsız Token-2022 uzantıları (known_benign): metadataPointer, tokenMetadata. Bunlar dışındaki ve değerlendirilen dört uzantı dışındaki her uzantı MANUAL_CONFIRM.
+- CoinGecko "unknown" (mint/freeze): RPC kesin cevap verdiyse RPC esas alınır, "unknown" çelişki sayılmaz; RPC yoksa MANUAL_CONFIRM.
+- is_honeypot = "unknown": RPC'de karşılığı yok. Başarılı satış quote'u ve ALLOW sınırı içinde round-trip kaybı doğrudan çıkış kanıtı sayılır ve kural geçer; yoksa MANUAL_CONFIRM. "yes" her zaman BLOCK.
+- Birleştirme: herhangi bir BLOCK → BLOCK; yoksa herhangi bir MANUAL_CONFIRM → MANUAL_CONFIRM; yoksa ALLOW.
+
+### 3.2 Havuz seçimi (likidite oranı için)
+- Likidite oranı = işlem tutarı / seçilen havuzun CoinGecko reserve_in_usd'si.
+- Seçim: Jupiter alım quote'unun routePlan'inde hedef token'a dokunan adım(lar)ın swapInfo.ammKey'i CoinGecko havuz adresleriyle eşleştirilir ("routed_pool"). Birden fazla eşleşen adım varsa en yüksek oran (en temkinli) kullanılır.
+- Rota RFQ ise ya da ammKey CoinGecko'da yoksa: en yüksek 24 saatlik hacimli havuz ("fallback_top_volume").
+- En yüksek reserve_in_usd ASLA tek başına seçim kriteri değildir (Prompt 1'de birkaç günlük havuzlarda milyar $ görünen reserve_in_usd gözlendi).
+- Seçim yöntemi karara yazılır. Havuz bulunamazsa ya da reserve_in_usd null ise oran unknown → MANUAL_CONFIRM.
+
 ## 4. Exitability (ana farklılaştırıcı)
 - 100 / 1.000 / 10.000 $ için: USDC → token alım quote'u, dönen token miktarıyla token → USDC geri satış quote'u. loss% = (in − out) / in × 100.
 - Quote alınamazsa UNAVAILABLE (değer uydurulmaz).

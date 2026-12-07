@@ -1,0 +1,69 @@
+{
+  "policy_version": "2026-12-07.1",
+  "description": "AgentGuard default pre-trade policy. ALLOW means the intent does not violate this policy with the evidence available; it is not a safety claim.",
+  "combine": "any BLOCK -> BLOCK; else any MANUAL_CONFIRM -> MANUAL_CONFIRM; else ALLOW",
+  "rules": {
+    "sell_route": {
+      "no_route": "BLOCK"
+    },
+    "round_trip_loss_pct": {
+      "allow_max": 3,
+      "block_above": 10
+    },
+    "trade_to_liquidity_pct": {
+      "allow_max": 2,
+      "block_above": 10
+    },
+    "price_deviation_pct": {
+      "allow_max": 2,
+      "block_above": 5
+    },
+    "source_disagreement": {
+      "liquidity_ratio_max_pct": 2,
+      "loss_above_pct": 3,
+      "result": "MANUAL_CONFIRM"
+    },
+    "freeze_authority": {
+      "present": "BLOCK",
+      "allowlist": [
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+      ]
+    },
+    "mint_authority": {
+      "present": "MANUAL_CONFIRM"
+    },
+    "honeypot": {
+      "yes": "BLOCK",
+      "unknown_without_exit_evidence": "MANUAL_CONFIRM"
+    },
+    "token2022": {
+      "known_benign": ["metadataPointer", "tokenMetadata"],
+      "transferHook": {
+        "active_or_activatable": "MANUAL_CONFIRM"
+      },
+      "permanentDelegate": "MANUAL_CONFIRM",
+      "nonTransferable": "BLOCK",
+      "unknown_extension": "MANUAL_CONFIRM",
+      "transfer_fee_pct": {
+        "allow_max": 3,
+        "block_above": 10
+      }
+    },
+    "top10_holders_pct": {
+      "manual_above": 50,
+      "exempt": [
+        "So11111111111111111111111111111111111111112",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+      ]
+    },
+    "data_age_seconds": {
+      "quote_max": 60,
+      "price_max": 900,
+      "pool_max": 900,
+      "token_info_max": 604800,
+      "stale_or_missing": "MANUAL_CONFIRM"
+    }
+  }
+}
