@@ -6,7 +6,8 @@
   "scripts": {
     "check:env": "tsx scripts/check-env.ts",
     "smoke:data": "tsx scripts/smoke-data.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"tests/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
