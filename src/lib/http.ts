@@ -38,6 +38,15 @@ export const requestCounter: Record<Provider, number> = {
   "solana-rpc": 0,
 };
 
+/**
+ * Optional observer for raw responses (used by local scripts to write fixtures).
+ * Receives the URL (keys are only ever in headers, never in the URL) and the raw body text.
+ */
+let responseTap: ((info: { provider: Provider; url: string; status: number; raw: string }) => void) | null = null;
+export function setResponseTap(fn: typeof responseTap): void {
+  responseTap = fn;
+}
+
 export interface HttpRequest {
   provider: Provider;
   url: string;
@@ -98,6 +107,7 @@ export async function httpJson<T = unknown>(req: HttpRequest): Promise<HttpResul
   }
 
   const raw = await res.text();
+  responseTap?.({ provider: req.provider, url: req.url, status: res.status, raw });
   let body: T | null = null;
   let text: string | undefined;
   try {

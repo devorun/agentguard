@@ -4,7 +4,7 @@
 - [x] B İskelet + boş .env (kullanıcı doldurur)
 - [x] C check-env
 - [x] D Veri adaptörleri
-- [ ] E smoke-data
+- [x] E smoke-data
 - [ ] F Rapor
 ## Sıradaki
 Prompt 2 (bkz. docs/TASARIM.md §9)
