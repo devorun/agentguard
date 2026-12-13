@@ -25,3 +25,7 @@
   - Cron: `0,30 * * * *` UTC (hesapta 2/5; AgentScore'un cron'una dokunulmadı). :00 = 3 new_pools + 2 trending karar (250 $ alım), :30 = vadesi gelen 6/24/48 saat takipleri (çalışma başına en fazla 15). Kod: src/mallory/logic.ts (saf), src/mallory/run.ts (döngü), src/evidence/store.ts (D1). Bütçe: 30 Jupiter + 46 dış subrequest; cron Jupiter aralığı 4 s.
   - Uç noktalar: GET /evidence/stats (grup başına karar, takip, 6/24/48 saat collapse oranı = collapsed / ölçülebilen, unavailable ayrı), GET /evidence/recent?limit=1..100 (mint, karar, tetiklenen kurallar, aksiyon, zaman). Atıf metni Builder Kit: "Data by Coingecko API".
   - Elle tetikleme gerekirse: geçici, secret korumalı bir yol eklenip işten sonra kaldırılır (Prompt 4'te böyle yapıldı); kalıcı tetikleme yolu yok.
+- Prompt 5 kararları (2026-12-13):
+  - MCP: `POST https://agentguard-api.devorun.workers.dev/mcp`, resmî SDK `@modelcontextprotocol/server@2.5.0` `createMcpHandler` (stateless, DO/oturum yok). Kod: src/mcp/server.ts (araçlar + handler), src/mcp/format.ts (saf çıktı biçimi, talimat satırları), src/validate.ts (/check ile ortak doğrulama). TASARIM §11.
+  - Araçlar: `agentguard_check` (mint, amountUsd, sizes) ve `agentguard_evidence`. /check ile aynı motor, aynı 60 s önbellek (`cachedCheck`), aynı per-IP limit (`check:<ip>`, her tools/call bir hak). Hatalar `isError` sonuç; hiçbiri karar değil.
+  - Repo kökünde `.mcp.json` (sunucu `agentguard`, type http). Demo: demo/AGENT_DEMO.md. Canlı test: `npm run smoke:mcp`.

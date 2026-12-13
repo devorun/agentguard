@@ -86,5 +86,26 @@
 - Followups çalışması (takip vadesi yok): 33 ms, 0 istek. /evidence/recent ve /evidence/stats canlı 200; /check atıfı "Data by Coingecko API". check:env PASS, testler 54/54, iki typecheck temiz.
 - Açık: ilk gerçek cron tetiklemesi (11:30 followups, 12:00 decisions) bu oturumda beklenmedi; Cloudflare panelinde Settings → Trigger Events'ten görülebilir. 6 saatlik ilk takipler ~17:30 UTC'de.
 
+## Prompt 5 — MCP aracı + Claude demo akışı
+- [x] A Doğrulama + tasarım: TASARIM §11, `@modelcontextprotocol/server@2.5.0` (b5aca07)
+- [x] B POST /mcp, `agentguard_check` + `agentguard_evidence`, testler (c9a88ce)
+- [x] C `.mcp.json` + demo/AGENT_DEMO.md (133b83d)
+- [x] D Deploy + `npm run smoke:mcp` canlı doğrulama (bc98b13)
+- [x] E README MCP bölümü + belgeler
+
+### Prompt 5 kararlar ve canlı sonuçlar (2026-12-13)
+- Yaklaşım: resmî SDK v2'nin `createMcpHandler`'ı, Worker'da doğrudan (stateless; her istek taze McpServer; oturum/DO/KV yok). Cloudflare'in `agents` paketi kullanılmadı (aynı SDK'yı sarar, gereksiz bağımlılık). MCP spec güncel sürümü 2026-07-28; 2025 istemcileri (`initialize`) SDK'nın stateless legacy yoluyla. Kaynaklar TASARIM §11.
+- Paket boyutu: `@modelcontextprotocol/server` 7,3 MB unpacked (+ `core` 1,4 MB, `zod` 7,7 MB, `@opentelemetry/api` 2,3 MB; hepsi SDK bağımlılığı). Worker bundle 808,7 KiB / gzip 167,7 KiB; startup 90 ms.
+- Girdi doğrulama: araç içinde `/check`'in `validateCheck`'i + bilinmeyen anahtar reddi; hata → `isError` sonuç (atıflı, "No decision was made"). Yayınlanan JSON Schema yalnız modele yol gösterir.
+- MCP çıktısında `price_deviation` yalnız deviationPct + reference, `trade_to_liquidity` yalnız ratioPct + seçim yöntemi + dex (CoinGecko fiyatı / reserve değeri düşürülür). `sources` sadece role/provider/status.
+- Rate limit: her `tools/call` (iki araç) `CHECK_LIMITER`'dan `check:<ip>` ile bir hak; /check ile ortak. Canlı: 15. çağrıda `isError rate_limited`, "Retry after 60 seconds" (yaklaşık sayaç, /check'teki 13–15 ile aynı).
+- Önbellek ortak: MCP'den sonra aynı /check isteği `HIT memory` döndü.
+- Origin: varsa ve Worker host'u değilse 403; GET /mcp → 405 (SDK).
+- `npm run smoke:mcp` (canlı, 11:27 UTC): initialize 200 (protocol 2025-11-25, 150 ms); notifications/initialized 202; tools/list 2 araç (35 ms); SOL 250 $ → ALLOW (2,4 s, MISS); 7QEq…pump 250 $ → BLOCK (2,2 s, MISS; sell_route=BLOCK, trade_to_liquidity=BLOCK, price_deviation=BLOCK); agentguard_evidence (121 ms; ALLOW 1 / MC 0 / BLOCK 4, son 5); ham alan taraması temiz; GET 405. ALL PASS.
+- CPU (wrangler tail): MCP çağrıları 1–3 ms; yeni izolatın ilk isteğinde bir kez 21 ms (hata/1102 yok).
+- Cron yeni sürümde çalıştı (wrangler tail): 11:30 UTC `0,30 * * * *` → followups, 219 ms, 0 dış istek (vadesi gelen takip yok), outcome ok. Tail'deki 24 olayın hepsi ok, exception yok.
+- /health, /check, /evidence/stats, /evidence/recent canlı 200. check:env PASS, testler 64/64, iki typecheck temiz.
+- Modern (2026-07-28) yol birim testte değil, SDK'ya bırakıldı; smoke 2025-11-25 `initialize` ile.
+
 ## Sıradaki
-Prompt 5 — MCP aracı + Claude demo akışı.
+Prompt 6 — Decision Receipt + devnet memo + verify komutu.

@@ -46,3 +46,28 @@ Response (abridged):
 Evidence log (Mallory test agent, no trades executed): `GET /evidence/stats` (collapse rates of ALLOW / MANUAL_CONFIRM / BLOCK decisions side by side, 6 / 24 / 48 h after the decision) and `GET /evidence/recent?limit=20`.
 
 Data: [Data by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) · quotes by Jupiter · mint accounts via Solana mainnet RPC.
+
+## Use AgentGuard from Claude Code / any MCP client
+
+AgentGuard is a remote MCP server (stateless Streamable HTTP, MCP spec 2026-07-28 with 2025-era clients supported, no auth, read-only):
+
+`https://agentguard-api.devorun.workers.dev/mcp`
+
+- **Claude Code, from this repo:** the repo's `.mcp.json` (project scope) already declares the server `agentguard`. Run `claude` in the repo folder and approve the project MCP server when asked; `/mcp` shows it connected.
+- **Claude Code, anywhere else:**
+  ```bash
+  claude mcp add --transport http agentguard https://agentguard-api.devorun.workers.dev/mcp
+  ```
+- **Any other MCP client:** add an HTTP (Streamable HTTP) server with the URL above.
+
+Tools:
+
+| Tool | Input | Returns |
+|---|---|---|
+| `agentguard_check` | `mint` (base58, 32-44 chars), `amountUsd` (1-100000), `sizes` (optional, default `false`) | `ALLOW` / `BLOCK` / `MANUAL_CONFIRM` with an instruction line (BLOCK: "Do not proceed.", MANUAL_CONFIRM: "Ask the human before proceeding.", ALLOW: "May proceed; no trade was executed by AgentGuard."), triggered rules with observed value / limit / reason, data ages, reference price type and network info; as text and as `structuredContent` |
+| `agentguard_evidence` | none | Mallory evidence log: per decision group the decision count, follow-up rate and 6/24/48 h collapse rates, plus the last 5 decisions |
+
+- Same engine, same 60 s cache and same per-IP limit as `POST /check` (10 calls per minute per IP, shared, approximate). A rate-limited, invalid or failed call is an MCP tool error (`isError`) with a readable reason (rate limit: "Retry after 60 seconds") and is never a decision.
+- Derived values only (no raw CoinGecko data); every result carries "Data by Coingecko API".
+- Demo script with copy-paste agent prompts: [`demo/AGENT_DEMO.md`](demo/AGENT_DEMO.md). Live smoke test: `npm run smoke:mcp`.
+- The gate works at integration level: an agent that calls Jupiter directly can skip AgentGuard.
