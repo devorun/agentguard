@@ -113,7 +113,7 @@
 - [x] C Kanonik makbuz JSON + SHA-256, migration 0002, cron :00 memo + :30 retry (f822e61)
 - [x] D GET /evidence/receipt/:id, `receipt: true` (/check + MCP), /health bakiye, `npm run verify` (5e1003b; 6 hash/memo düzeltmesi daa356a)
 - [x] E Deploy + canlı doğrulama
-- [ ] F Belgeler
+- [x] F Belgeler: README "Decision Receipts (devnet)", ILERLEME, DEVIR
 
 ### Prompt 6 canlı sonuçlar (2026-12-13)
 - Migration 0002 uzak D1'e 12:02 UTC'de (12:00 cron'undan sonra) uygulandı; Prompt 6 öncesi 10 kararın makbuzu yok (NULL, endpoint 404 "predates").
@@ -129,5 +129,12 @@
 - CPU (wrangler tail): soğuk izolatta `receipt:true` /check 29 ms, MCP 23 ms; ılık 4–6 ms; elle tetiklenen decisions çalışması 53 ms CPU / 40 s wall; hepsi `ok`, 1102 yok. Free planın 10 ms sınırı aşıldığı hâlde istek kesilmedi. Yerel ölçüm: makbuz işi soğukta ≈23 ms (çoğu kit'in ilk tx imzası 18 ms), ılıkta ≈6 ms. Risk olarak izlenir.
 - check:env PASS (6 secret değeri + anahtar materyali desenleri: 64 sayılık keypair dizisi, atanmış RECEIPT_SIGNER_KEY); RECEIPT_SIGNER_KEY .env'de yok. Secret listesi: COINGECKO_API_KEY, COINGECKO_PLAN, JUPITER_API_KEY, RECEIPT_RPC_URL, RECEIPT_SIGNER_KEY, SOLANA_RPC_URL. Testler 74/74, iki typecheck temiz.
 
+### Prompt 6 tasarımdan sapmalar / eklemeler
+- Memo programı v2 (`MemoSq…`); resmî JS istemcisinin varsayılanı olan yükseltilebilir v4 kullanılmadı, `@solana-program/memo` eklenmedi (talimat elle).
+- Memo başına en fazla 6 hash (566 bayt 8 hash'e izin verir; compute payı için).
+- /check makbuzları ayrı tablo `check_receipts` (decisions tablosu Mallory'ye özgü: mint UNIQUE, pool/source). Kimlik `c<n>`; kota için IP yalnızca kısaltılmış SHA-256 olarak tutulur, dönmez. IP başına 3/saat'e ek olarak toplam 30/saat sınırı (devnet bakiyesini korur).
+- Ek kolonlar: `memo_attempts` (3 denemeden sonra failed), `memo_valid_until` (blockhash süresi dolmadan yeniden gönderme yok), `receipt_cycle`.
+- Fonlama RPC airdrop'la olmadı (public faucet kapalı, Helius 500); kullanıcı faucet.solana.com'dan fonladı.
+
 ## Sıradaki
-Prompt 6 F (belgeler), sonra Prompt 7 — Web paneli.
+Prompt 7 — Web paneli (karar ekranı, kaynaklar, makbuz doğrulama, atıf).
