@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "check": "tsx scripts/check.ts",
+    "smoke:mcp": "tsx scripts/mcp-smoke.ts",
     "types:worker": "wrangler types",
     "deploy": "wrangler deploy",
     "secrets:upload": "tsx scripts/upload-secrets.ts"
