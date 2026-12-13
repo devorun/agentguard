@@ -136,5 +136,16 @@
 - Ek kolonlar: `memo_attempts` (3 denemeden sonra failed), `memo_valid_until` (blockhash süresi dolmadan yeniden gönderme yok), `receipt_cycle`.
 - Fonlama RPC airdrop'la olmadı (public faucet kapalı, Helius 500); kullanıcı faucet.solana.com'dan fonladı.
 
+## Prompt 7 — Web paneli (devam ediyor)
+- [x] A Kurulum + tasarım sistemi + logo, TASARIM §12 (c33fb7a)
+- [x] B Hero + canlı kontrol + karar kartı (2b54671)
+- [x] C Mallory akışı + kanıt istatistikleri (ce3806a)
+- [x] D Tarayıcıda makbuz doğrulama (4c49407) — yerelde 12 ve c1 PASS, 1 → "predates" (INCOMPLETE)
+- [x] E How it works + For agents + altbilgi (85d9f16)
+- [ ] F Deploy + görsel kontrol — BEKLİYOR (kullanıcı kararı): `agentguard.pages.dev` başkasına ait; pages.dev bu ağdan engelli (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı). Öneri: Workers statik varlıklarıyla `agentguard-web.devorun.workers.dev`; alternatif Pages adları (DoH'ta boş): agentguard-app, agentguard-demo, agentguard-panel.
+- [ ] Açık soru: /evidence/recent'e salt-okunur `id`, `memo_status`, `memo_signature` eklenmesi (akıştaki makbuz linki/Verify için). Panel id yoksa linki gizliyor.
+- [ ] G Belgeler + rapor
+- Notlar: web/ ayrı package.json (react/react-dom 19.3.1, vite 8.4.2, @vitejs/plugin-react 6.3.1, @types/react 19.3.3, @types/react-dom 19.3.0, playwright 1.66.0). Chromium `PLAYWRIGHT_BROWSERS_PATH=0` ile web/node_modules içinde (~980 MB; chromium 682 MB + headless shell 293 MB + ffmpeg 4 MB). Kök tsc web'i de typecheck ediyor (`npm run build` içinde). Fontlar Bunny Fonts CDN. Public devnet RPC tarayıcı CORS'una izin veriyor (Origin'i yansıtıyor).
+
 ## Sıradaki
-Prompt 7 — Web paneli (karar ekranı, kaynaklar, makbuz doğrulama, atıf).
+Prompt 7 F/G (yukarıdaki iki karar), sonra Prompt 8.
