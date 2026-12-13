@@ -107,5 +107,27 @@
 - /health, /check, /evidence/stats, /evidence/recent canlı 200. check:env PASS, testler 64/64, iki typecheck temiz.
 - Modern (2026-07-28) yol birim testte değil, SDK'ya bırakıldı; smoke 2025-11-25 `initialize` ile.
 
+## Prompt 6 — Decision Receipt + devnet memo + verify
+- [x] A Doğrulama + kurallar: TASARIM §6.1, CLAUDE.md devnet anahtar istisnası, `@solana/kit@8.6.0` (b5449ad)
+- [x] B Makbuz anahtarı (bellekte, stdin secret) + fonlama (58cef93; airdrop RPC'den olmadı, kullanıcı faucet'ten 10 SOL gönderdi)
+- [x] C Kanonik makbuz JSON + SHA-256, migration 0002, cron :00 memo + :30 retry (f822e61)
+- [x] D GET /evidence/receipt/:id, `receipt: true` (/check + MCP), /health bakiye, `npm run verify` (5e1003b; 6 hash/memo düzeltmesi daa356a)
+- [x] E Deploy + canlı doğrulama
+- [ ] F Belgeler
+
+### Prompt 6 canlı sonuçlar (2026-12-13)
+- Migration 0002 uzak D1'e 12:02 UTC'de (12:00 cron'undan sonra) uygulandı; Prompt 6 öncesi 10 kararın makbuzu yok (NULL, endpoint 404 "predates").
+- Bundle 992,7 KiB / gzip 207,1 KiB (Prompt 5: 808,7 / 167,7; +184 KiB, kit + makbuz kodu), startup 49–65 ms. `@solana/kit` 8.6.0: 3,97 MB unpacked; node_modules'a ~30 MB (kit'in 43 alt paketi).
+- Devnet RPC (Worker): Helius devnet (`RECEIPT_RPC_URL` secret). Public devnet Workers'a 403.
+- /check `receipt:true` (SOL 250 $): ALLOW, makbuz c1 confirmed ~5 s; memo `agentguard:v1:check-1:<hash>`, 257 bayt işlem, 31.999 CU, ücret 0,000005 SOL. Explorer'da memo, fee payer ve "Finalized" görüldü: https://explorer.solana.com/tx/326Q8R7r5vmB7q75v196PQh2sEfVVyqvxWzwBSSTAuGNQ5AVmjhCwuYeDugUHrAQkB6MngkUVw6PyxhJVRMWpz2a?cluster=devnet
+- MCP `agentguard_check` `receipt:true` → c2 confirmed, verify PASS. Aynı IP'den 4. makbuz → `rate_limited` ("3 receipts per IP per hour"), karar yine döndü (/check ve MCP).
+- Memo compute (devnet simülasyonu): 1 hash 34.498 CU, 5 hash 125.457, 8 hash 193.830 / 200.000 → memo başına en fazla 6 hash (daa356a).
+- Mallory decisions döngüsü (secret korumalı geçici yol, 12:06 UTC; yol kaldırıldı, yeniden deploy, `MALLORY_TRIGGER_TOKEN` silindi, commitlenmedi): 5 karar (BLOCK 2, MANUAL_CONFIRM 2, ALLOW 1), tek memo, cycle `20261213T1206Z`, 5 hash confirmed. Dış istek: Jupiter 10 + CoinGecko 17 + RPC 5 + devnet 4 = **36** (sınır 50; karar bütçesi 40 + makbuz payı 6). Memo işlemi: https://explorer.solana.com/tx/26CkU85MTdnv9YspPZW8Uq7bvnmEWzLh2tp76QZeTMqu9sa1gMx95h9Qvo2Hxq8yXKNRGY5tnLFnSV7rpy4KFMsw?cluster=devnet
+- `npm run verify -- 11` ve `-- 14` → PASS (hash memo'da, fee payer = makbuz adresi, err=null). Tamper: c1'de `decision`, 11'de `derived.round_trip_loss.value` yerelde değiştirildi → `--receipt-file` ile FAIL ("recomputed hash is in the memo").
+- receipt_json ham alan taraması temiz (coingeckoUsd / reserveUsd / jupiterImpliedUsd yok); 19 kural, ~5 KB.
+- /health: receipts.configured true, balance 9,99998 SOL, low false.
+- CPU (wrangler tail): soğuk izolatta `receipt:true` /check 29 ms, MCP 23 ms; ılık 4–6 ms; elle tetiklenen decisions çalışması 53 ms CPU / 40 s wall; hepsi `ok`, 1102 yok. Free planın 10 ms sınırı aşıldığı hâlde istek kesilmedi. Yerel ölçüm: makbuz işi soğukta ≈23 ms (çoğu kit'in ilk tx imzası 18 ms), ılıkta ≈6 ms. Risk olarak izlenir.
+- check:env PASS (6 secret değeri + anahtar materyali desenleri: 64 sayılık keypair dizisi, atanmış RECEIPT_SIGNER_KEY); RECEIPT_SIGNER_KEY .env'de yok. Secret listesi: COINGECKO_API_KEY, COINGECKO_PLAN, JUPITER_API_KEY, RECEIPT_RPC_URL, RECEIPT_SIGNER_KEY, SOLANA_RPC_URL. Testler 74/74, iki typecheck temiz.
+
 ## Sıradaki
-Prompt 6 — Decision Receipt + devnet memo + verify komutu.
+Prompt 6 F (belgeler), sonra Prompt 7 — Web paneli.
