@@ -11,7 +11,7 @@
   /* text */
   --text: #f3ece2;
   --muted: #b8aa97;
-  --faint: #94877a;
+  --faint: #a09382;
 
   /* verdicts + brand */
   --lime: #b6f24a;
@@ -217,6 +217,7 @@ h3 {
 .hero-mark {
   justify-self: center;
   width: min(300px, 70vw);
+  height: auto;
   aspect-ratio: 1;
   image-rendering: pixelated;
   filter: drop-shadow(0 24px 60px rgba(182, 242, 74, 0.12));
@@ -230,7 +231,7 @@ h3 {
 @media (max-width: 860px) {
   .hero {
     grid-template-columns: 1fr;
-    padding-top: 40px;
+    padding-top: 32px;
     gap: 24px;
   }
   .hero-mark {
@@ -436,6 +437,7 @@ h3 {
   font-size: 13px;
   color: var(--faint);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .error {
   border: 1px solid rgba(255, 93, 71, 0.45);
@@ -644,6 +646,58 @@ td .mono {
   display: grid;
   gap: 8px;
   font-size: 14px;
+}
+
+.rule-block {
+  color: var(--red);
+}
+/* tables become labelled cards on phones */
+@media (max-width: 720px) {
+  table.stack thead {
+    display: none;
+  }
+  table.stack,
+  table.stack tbody {
+    display: block;
+  }
+  table.stack tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 14px;
+    padding: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.stack tr:last-child {
+    border-bottom: 0;
+  }
+  table.stack td {
+    display: block;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    max-width: none !important;
+    overflow-wrap: anywhere;
+  }
+  table.stack td.wide,
+  table.stack td[colspan] {
+    grid-column: 1 / -1;
+  }
+  table.stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin-bottom: 2px;
+  }
+  .endpoint {
+    min-width: 0;
+  }
+  table.stack .action {
+    white-space: normal;
+  }
 }
 
 /* ---------- feed ---------- */

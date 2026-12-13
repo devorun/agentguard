@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { INSTRUCTION } from "../../../src/mcp/format";
 import type { CheckResult } from "../api";
 import { mainnetAddressUrl } from "../api";
@@ -16,6 +17,8 @@ export function DecisionCard({ r, cache, onVerify }: { r: CheckResult; cache: st
   const mint = r.intent.mint;
   const rules = [...r.rules].sort((a, b) => ORDER[a.result] - ORDER[b.result]);
   const hits = rules.filter((x) => x.result !== "ALLOW").length;
+  const [showAll, setShowAll] = useState(hits === 0);
+  const shown = showAll ? rules : rules.filter((x) => x.result !== "ALLOW");
   const reference = r.sources.find((s) => s.role === "price")?.reference ?? "unknown";
   const rx = r.receipt;
   return (
@@ -67,7 +70,7 @@ export function DecisionCard({ r, cache, onVerify }: { r: CheckResult; cache: st
         <NetworkBadges />
       </div>
       <div className="table-wrap">
-        <table>
+        <table className="stack">
           <thead>
             <tr>
               <th>Rule</th>
@@ -79,28 +82,35 @@ export function DecisionCard({ r, cache, onVerify }: { r: CheckResult; cache: st
             </tr>
           </thead>
           <tbody>
-            {rules.map((x) => (
+            {shown.map((x) => (
               <tr key={x.id} className={x.result !== "ALLOW" ? "hit" : undefined}>
-                <td>
+                <td data-label="Rule" className="wide">
                   {RULE_LABEL[x.id] ?? x.id}
                   <span className="reason">{x.reason}</span>
                 </td>
-                <td>
+                <td data-label="Result">
                   <Verdict v={x.result} />
                 </td>
-                <td className="mono">{observedText(x)}</td>
-                <td className="muted" style={{ fontSize: 12.5 }}>
+                <td data-label="Observed" className="mono">{observedText(x)}</td>
+                <td data-label="Limit" className="muted" style={{ fontSize: 12.5 }}>
                   {x.limit}
                 </td>
-                <td>
+                <td data-label="Source endpoint" className="wide">
                   <span className="endpoint">{endpointText(x.sourceEndpoint, mint)}</span>
                 </td>
-                <td className="mono">{ageText(x.ageSeconds)}</td>
+                <td data-label="Data age" className="mono">{ageText(x.ageSeconds)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {hits > 0 && (
+        <div>
+          <button type="button" className="btn small ghost" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Hide passing rules" : `Show the ${rules.length - hits} passing rules`}
+          </button>
+        </div>
+      )}
 
       {rx && (
         <div className="receipt">

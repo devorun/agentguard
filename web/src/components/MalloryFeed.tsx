@@ -14,7 +14,7 @@ export function MalloryFeed({ onVerify }: { onVerify: (id: string) => void }) {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      getRecent(20).then(
+      getRecent(12).then(
         (r) => {
           if (!alive) return;
           setRows(r);
@@ -55,7 +55,7 @@ export function MalloryFeed({ onVerify }: { onVerify: (id: string) => void }) {
         </div>
       )}
       <div className="table-wrap feed">
-        <table>
+        <table className="stack">
           <thead>
             <tr>
               <th>Time</th>
@@ -86,33 +86,34 @@ export function MalloryFeed({ onVerify }: { onVerify: (id: string) => void }) {
               const id = r.id === undefined || r.id === null ? null : String(r.id);
               return (
                 <tr key={`${r.created_at}-${r.mint}`}>
-                  <td className="mono" title={r.created_at}>
+                  <td data-label="Time" className="mono" title={r.created_at}>
                     {dateTimeText(r.created_at)}
                   </td>
-                  <td className="mono">
+                  <td data-label="Token" className="mono">
                     <a href={mainnetAddressUrl(r.mint)} target="_blank" rel="noopener noreferrer" title={r.mint}>
                       {shortMint(r.mint)}
                     </a>
                   </td>
-                  <td>
+                  <td data-label="Source">
                     <span className="src-tag">{r.source}</span>
                   </td>
-                  <td>
+                  <td data-label="Decision">
                     <Verdict v={r.decision} />
                   </td>
-                  <td style={{ fontSize: 12.5, maxWidth: 420 }} className="muted">
+                  <td data-label="Triggered rules" className="muted wide" style={{ fontSize: 12.5, maxWidth: 380 }}>
                     {r.triggered_rules.length === 0
                       ? "none"
-                      : r.triggered_rules.map((t) => (
-                          <span key={t.id} style={{ display: "inline-block", marginRight: 12, whiteSpace: "nowrap" }}>
-                            <span className={`action ${t.result === "BLOCK" ? "aborted" : "awaiting_human"}`}>■</span> {RULE_LABEL[t.id] ?? t.id}
+                      : r.triggered_rules.map((t, i) => (
+                          <span key={t.id}>
+                            {i > 0 && ", "}
+                            <span className={t.result === "BLOCK" ? "rule-block" : undefined}>{RULE_LABEL[t.id] ?? t.id}</span>
                           </span>
                         ))}
                   </td>
-                  <td>
+                  <td data-label="Agent action">
                     <span className={`action ${r.action}`}>{r.action_text}</span>
                   </td>
-                  <td>
+                  <td data-label="Receipt">
                     {id && r.memo_status !== null ? (
                       <span className="badges" style={{ flexWrap: "nowrap" }}>
                         <a className="mono" href={`${API_BASE}/evidence/receipt/${id}`} target="_blank" rel="noopener noreferrer" title={`memo ${r.memo_status ?? ""}`}>
@@ -136,7 +137,8 @@ export function MalloryFeed({ onVerify }: { onVerify: (id: string) => void }) {
       </div>
       <p className="hint" style={{ marginTop: 10 }}>
         Agent actions: <span className="action proceed">would proceed (no trade executed)</span> · <span className="action awaiting_human">awaiting human</span> ·{" "}
-        <span className="action aborted">aborted</span>. Decisions are not safety ratings.
+        <span className="action aborted">aborted</span>. Rules in <span className="rule-block">red</span> returned BLOCK, the others MANUAL_CONFIRM. Decisions are not safety
+        ratings.
       </p>
       <Attribution />
     </section>

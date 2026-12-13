@@ -9,7 +9,8 @@
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview",
     "og": "node scripts/og.mjs",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "react": "19.3.1",
