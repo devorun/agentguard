@@ -63,5 +63,28 @@
 - Failover: 429 / 5xx / timeout → yedek; 400 vb. → yedek denenmez; ikisi de başarısızsa fail-closed. Testler tests/rpc-failover.test.ts (stub fetch), toplam 43/43.
 - Canlı: SOL $1000 → ALLOW, MISS ~2,3 s, mint_account rpc=primary 200. Cevaplarda RPC URL/anahtar yok. check:env PASS (4 secret değeri taranıyor).
 
+## Prompt 4 — Mallory cron döngüsü + karar kaydı + takip ölçümü
+- [x] A Doğrulama + tasarım: TASARIM §7.1, §10 (6761c7d)
+- [x] B D1 "agentguard-evidence" + migrations/0001_evidence.sql + store (a1d2a3d)
+- [x] C Mallory scheduled handler, bütçe, testler (a6f0af8)
+- [x] D GET /evidence/stats, GET /evidence/recent, atıf "Data by Coingecko API" (cac7f82)
+- [x] E Deploy + elle tetikleme + canlı doğrulama
+- [x] F Belgeler
+
+### Prompt 4 kararlar ve canlı sonuçlar (2026-12-13)
+- Kullanıcı kararı (A): tek cron ifadesi `0,30 * * * *`; :00 yeni kararlar, :30 takipler. Neden: Free planda çağrı başına 50 dış subrequest; tek saatlik çalışma kalıcı durumda ~65 subrequest + 40 Jupiter isterdi. Cron Jupiter'e 4 s'de 1 gider (kotanın yarısı). Hesapta cron: 2/5 (AgentScore 1 + AgentGuard 1).
+- new_pools'un ilk sayfasında çoğu zaman 2k–500k $ bandında havuz yok (canlı: sayfa 1 → 0, sayfa 2 → 5) → en fazla 3 sayfa okunur.
+- Trending havuzlarda da reserve_in_usd null olmamalı (takipte %50 düşüş ölçülebilsin diye). Stablecoin: USDC/USDT mint'i ya da 1 $ ± %2 fiyatlı base token.
+- Takip: taze 250 $ gidiş-dönüş; alım rotası yoksa karar anındaki token miktarının satış quote'u. Havuz reserve'leri tek `pools/multi` çağrısıyla (canlı doğrulandı; bilinmeyen adres cevapta yok).
+- Elle tetikleme: secret korumalı geçici POST /__mallory/run ile; doğrulamadan sonra yol kaldırıldı, yeniden deploy edildi, MALLORY_TRIGGER_TOKEN secret'ı silindi (secret list: 4 secret). Yol hiç commitlenmedi.
+- İlk çalışma (Worker, 11:08 UTC, decisions): 5 karar D1'de; 37 s; istekler Jupiter 10 / CoinGecko 17 / RPC 5 = 32 dış (bütçe 30 Jupiter / 46 subrequest); hata yok. Aynı çalışma HTTP yolunda 10 ms CPU sınırına takılmadı (1102 yok).
+  - 3ZMM…pump new BLOCK aborted (satış rotası yok + oran %11,4)
+  - 52Q2…pump new BLOCK aborted (kayıp %24,3)
+  - 7QEq…pump new BLOCK aborted (satış rotası yok)
+  - 3yEa…pump trending ALLOW proceed (kayıp %1,9)
+  - Aejo…pump trending BLOCK aborted (oran > %10)
+- Followups çalışması (takip vadesi yok): 33 ms, 0 istek. /evidence/recent ve /evidence/stats canlı 200; /check atıfı "Data by Coingecko API". check:env PASS, testler 54/54, iki typecheck temiz.
+- Açık: ilk gerçek cron tetiklemesi (11:30 followups, 12:00 decisions) bu oturumda beklenmedi; Cloudflare panelinde Settings → Trigger Events'ten görülebilir. 6 saatlik ilk takipler ~17:30 UTC'de.
+
 ## Sıradaki
-Prompt 4 — Mallory cron döngüsü + karar kaydı.
+Prompt 5 — MCP aracı + Claude demo akışı.
