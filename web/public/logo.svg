@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="512" height="512" shape-rendering="crispEdges" role="img" aria-label="AgentGuard">
+  <title>AgentGuard</title>
+  <!-- AgentGuard "AG" pixel monogram. Single source for the site logo, favicon and social preview (npm run og). -->
+  <rect x="0" y="0" width="16" height="16" rx="3" fill="#1f1913"/>
+  <rect x="0.5" y="0.5" width="15" height="15" rx="2.6" fill="none" stroke="#b6f24a" stroke-opacity="0.28" stroke-width="0.35" shape-rendering="geometricPrecision"/>
+  <g fill="#b6f24a">
+    <!-- A: cols 2-6, rows 5-11 -->
+    <rect x="3" y="4.5" width="3" height="1"/>
+    <rect x="2" y="5.5" width="1" height="6"/>
+    <rect x="6" y="5.5" width="1" height="6"/>
+    <rect x="3" y="7.5" width="3" height="1"/>
+    <!-- G: cols 9-13, rows 5-11 -->
+    <rect x="10" y="4.5" width="4" height="1"/>
+    <rect x="9" y="5.5" width="1" height="5"/>
+    <rect x="10" y="10.5" width="3" height="1"/>
+    <rect x="13" y="7.5" width="1" height="3"/>
+    <rect x="11" y="7.5" width="2" height="1"/>
+  </g>
+  <!-- status light (amber) -->
+  <rect x="12.5" y="12" width="1.5" height="1.5" fill="#f5b03d"/>
+</svg>

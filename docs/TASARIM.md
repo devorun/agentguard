@@ -194,3 +194,14 @@ Seçim ve gerekçe:
 - Hatalar MCP standardında: protokol hataları JSON-RPC hata kodlarıyla (SDK), araç yürütme hataları (geçersiz girdi, rate limit, kanıt toplama hatası) `isError: true` araç sonucu olarak.
 - Çıktı: okunur metin + `structuredContent` (karar, talimat satırı, tetiklenen kurallar ve gerekçeleri, gözlenen değer/limit, veri yaşları, referans fiyat türü, ağ bilgisi, atıf). Talimat satırı: BLOCK → "Do not proceed.", MANUAL_CONFIRM → "Ask the human before proceeding.", ALLOW → "May proceed; no trade was executed by AgentGuard." Ham sağlayıcı alanı yok; her cevapta "Data by Coingecko API".
 - Free plan: MCP isteği de bir Worker isteği (100k/gün, 10 ms CPU); bir `agentguard_check` ≈ /check kadar subrequest. Canlıda 1102 (CPU) görülürse raporlanır.
+
+## 12. Panel (Prompt 7)
+- Konum `web/` (ayrı package.json). Vite 8 + React 19 + TypeScript; UI kütüphanesi yok, kendi CSS'imiz (`web/src/styles.css`, CSS değişkenleri). Tek sayfa; Cloudflare Pages Free, proje adı `agentguard`.
+- Veri: yalnız canlı Worker API'si (`/check`, `/evidence/recent`, `/evidence/stats`, `/evidence/receipt/:id`, `/health`). Sitede anahtar yok. Kural tablosunda gözlenen değer MCP ile aynı türetme (`derivedObserved`): CoinGecko fiyatı / reserve değeri gösterilmez; yalnız sapma %, oran %, seçim yöntemi.
+- Ortak kod: `src/engine/canonical.ts`, `src/receipt/receipt.ts` (parseMemo, adres sabitleri, recomputeHash, RECEIPT_WORDING), `src/mcp/format.ts` (INSTRUCTION, derivedObserved) panel tarafından doğrudan import edilir, kopyalanmaz.
+- Tema: sıcak koyu. Zemin `#17120e` (espresso/kömür), yüzeyler `#1d1712`–`#2c241c`, metin `#f3ece2`, ikincil `#b8aa97`, soluk `#94877a` (zemin üstünde ≥ 4,5:1). Soğuk renk yok. ALLOW + marka = lime `#b6f24a`, MANUAL_CONFIRM = amber `#f5b03d`, BLOCK = sıcak kırmızı `#ff5d47`. Solana göndermesi yalnız "mainnet read" (lime) / "devnet receipt" (amber) rozetleri; Solana ve CoinGecko logoları yok.
+- Tipografi: başlık/gövde Space Grotesk, sayı/hash/adres JetBrains Mono; ikisi de açık lisanslı, Bunny Fonts CDN'inden (Google Fonts uyumlu, izleme yok); sistem fontu yedekli.
+- Logo: 16×16 piksel ızgarada "AG" monogramı + amber durum pikseli, `web/public/logo.svg` tek kaynak: site logosu ve favicon doğrudan bu dosya; sosyal önizleme `og.png` (1200×630) `npm run og` ile bu dosyadan üretilir (logo değişirse yeniden çalıştırılır).
+- Hareket: yalnız ince geçişler (karar kartı yükselişi, ilerleme çubuğu); `prefers-reduced-motion` saygı görür.
+- Dil kuralları: "Token is safe" yok; ALLOW = "intent does not violate the policy with current data", asla "trade executed"; makbuz = "verifies report integrity, not market data truth". Veri gösteren her bölümde "Data by Coingecko API" → coingecko.com/en/api.
+- Görsel kontrol: Playwright 1.66 + Chromium, tarayıcılar `web/node_modules` içinde (`PLAYWRIGHT_BROWSERS_PATH=0`), AppData'ya yazılmaz.
