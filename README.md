@@ -4,6 +4,17 @@ Deterministic, fail-closed pre-trade gate for AI agents on Solana: an agent send
 
 > Draft — full README (setup, "How CoinGecko API is used", "How Solana is used", screenshots) comes later.
 
+## Live demo
+
+**https://agentguard-web.devorun.workers.dev** — live check, decision card with every rule, Mallory's autonomous feed, evidence stats and Decision Receipt verification in your browser. The panel only calls the public API below; it holds no keys.
+
+| Decision card (BLOCK, live) | Receipt verified in the browser |
+|---|---|
+| ![BLOCK decision card](web/screenshots/desktop-3-check-block.png) | ![Receipt verification PASS](web/screenshots/desktop-6-verify.png) |
+| ![Mallory feed](web/screenshots/desktop-4-mallory.png) | ![Mobile hero](web/screenshots/mobile-1-hero.png) |
+
+All screenshots (desktop 1440 px, mobile 390 px): `web/screenshots/`. Panel source: `web/` (Vite + React + TypeScript, own CSS). Run locally: `cd web && npm install && npm run dev`; deploy: `npm run deploy` (Cloudflare Workers static assets, Worker `agentguard-web`). The browser verifier imports the server's own canonical-JSON, receipt and devnet-RPC modules (`src/engine/canonical.ts`, `src/receipt/`), so it checks exactly what `npm run verify` checks. Decision Receipt verifies report integrity, not the correctness of market data.
+
 ## API (draft)
 
 Base URL: `https://agentguard-api.devorun.workers.dev` (Cloudflare Workers Free plan). Two networks, kept apart: Solana **mainnet is read-only** (quotes without taker, no mainnet signing, no swaps); Solana **devnet** is used only for Decision Receipt memos (below).

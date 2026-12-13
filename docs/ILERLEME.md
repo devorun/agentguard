@@ -136,16 +136,27 @@
 - Ek kolonlar: `memo_attempts` (3 denemeden sonra failed), `memo_valid_until` (blockhash süresi dolmadan yeniden gönderme yok), `receipt_cycle`.
 - Fonlama RPC airdrop'la olmadı (public faucet kapalı, Helius 500); kullanıcı faucet.solana.com'dan fonladı.
 
-## Prompt 7 — Web paneli (devam ediyor)
+## Prompt 7 — Web paneli (canlı demo sitesi)
 - [x] A Kurulum + tasarım sistemi + logo, TASARIM §12 (c33fb7a)
 - [x] B Hero + canlı kontrol + karar kartı (2b54671)
 - [x] C Mallory akışı + kanıt istatistikleri (ce3806a)
-- [x] D Tarayıcıda makbuz doğrulama (4c49407) — yerelde 12 ve c1 PASS, 1 → "predates" (INCOMPLETE)
+- [x] D Tarayıcıda makbuz doğrulama (4c49407)
 - [x] E How it works + For agents + altbilgi (85d9f16)
-- [ ] F Deploy + görsel kontrol — BEKLİYOR (kullanıcı kararı): `agentguard.pages.dev` başkasına ait; pages.dev bu ağdan engelli (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı). Öneri: Workers statik varlıklarıyla `agentguard-web.devorun.workers.dev`; alternatif Pages adları (DoH'ta boş): agentguard-app, agentguard-demo, agentguard-panel.
-- [ ] Açık soru: /evidence/recent'e salt-okunur `id`, `memo_status`, `memo_signature` eklenmesi (akıştaki makbuz linki/Verify için). Panel id yoksa linki gizliyor.
-- [ ] G Belgeler + rapor
-- Notlar: web/ ayrı package.json (react/react-dom 19.3.1, vite 8.4.2, @vitejs/plugin-react 6.3.1, @types/react 19.3.3, @types/react-dom 19.3.0, playwright 1.66.0). Chromium `PLAYWRIGHT_BROWSERS_PATH=0` ile web/node_modules içinde (~980 MB; chromium 682 MB + headless shell 293 MB + ffmpeg 4 MB). Kök tsc web'i de typecheck ediyor (`npm run build` içinde). Fontlar Bunny Fonts CDN. Public devnet RPC tarayıcı CORS'una izin veriyor (Origin'i yansıtıyor).
+- [x] /evidence/recent'e salt-okunur `id`, `memo_status`, `memo_signature` (kullanıcı onayı; 24585dc), API yeniden deploy (sürüm f84b6626)
+- [x] F Yayın + görsel kontrol (cee32be)
+- [x] G Belgeler
+
+### Prompt 7 kararlar ve canlı sonuçlar (2026-12-13)
+- Canlı site: https://agentguard-web.devorun.workers.dev — Pages yerine ayrı Worker (yalnız statik varlık, Free). Neden: `agentguard.pages.dev` başkasına ait ve pages.dev kullanıcının ağında erişilemiyor (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı); kullanıcı kararı. Yayın `cd web && npm run deploy`.
+- Güvenlik başlıkları + CSP (`web/public/_headers`): script/style yalnız self (+ Bunny Fonts), connect-src yalnız API + public devnet RPC. `_headers` dışarı servis edilmiyor (SPA fallback). Playwright'ın satır içi stil enjeksiyonu CSP tarafından reddedildi (beklenen).
+- CORS: API `*`; panel origin'inden /check, /evidence/*, /health çalışıyor. Public devnet RPC (`api.devnet.solana.com`) tarayıcıdan çalışıyor (Origin'i yansıtıyor); explorer'a düşme yolu kodda var ama gerekmedi.
+- Canlı doğrulama (Playwright, `npm run shots`): SOL 250 $ → ALLOW; Mallory'nin son BLOCK'u 2sVX…pump canlı yeniden → BLOCK (5/19 kural); makbuz 12 → PASS (hash memo'da, imzacı repo sabiti); c1 → PASS; 1 → INCOMPLETE ("predates"). Konsol hatası yok (masaüstü + mobil), yatay taşma yok. Kontrast (WCAG): en düşük çift soluk metin / surface-2 = 5,08 (≥ 4,5).
+- Ekran görüntüleri: `web/screenshots/` (desktop-1..7, mobile-1..7; 14 dosya, 4,1 MB). İçerik yalnız public site verisi; check:env PASS.
+- Bundle: JS 256 kB (gzip 80 kB), CSS 13 kB.
+- Bağımlılıklar (web/, exact): react + react-dom 19.3.1, vite 8.4.2, @vitejs/plugin-react 6.3.1, @types/react 19.3.3, @types/react-dom 19.3.0, playwright 1.66.0. Chromium `PLAYWRIGHT_BROWSERS_PATH=0` ile `web/node_modules` içinde (~980 MB: chromium 682 + headless shell 293 + ffmpeg 4). web/node_modules toplam ~1,05 GB. TypeScript kökten (tsc 7.0.2) kullanılıyor.
+- Ortak kod: panel `src/engine/canonical.ts`, `src/receipt/receipt.ts`, `src/receipt/devnet.ts`, `src/mcp/format.ts` modüllerini doğrudan import ediyor (kopya yok); kural tablosunda gözlenen değer `derivedObserved` ile (CoinGecko fiyatı/reserve gösterilmez).
+- UX: BLOCK/MANUAL_CONFIRM kartında geçen kurallar "Show the N passing rules" düğmesinin arkasında; ALLOW'da tümü açık. Mobilde tablolar etiketli kartlara dönüşüyor. Akış son 12 karar, 60 sn'de bir yenileniyor.
+- frontend-design skill'i bu ortamda yok; tasarım TASARIM §12'ye göre elle yapıldı.
 
 ## Sıradaki
-Prompt 7 F/G (yukarıdaki iki karar), sonra Prompt 8.
+Prompt 8 — Kanıt istatistiği + README + screenshot'lar + son sızıntı kontrolü.

@@ -38,3 +38,10 @@
   - Söz kuralı: "Decision Receipt verifies report integrity, not the correctness of market data."
   - Elle tetikleme (Prompt 4 kalıbı) Prompt 6'da bir kez kullanıldı; yol kaldırıldı, `MALLORY_TRIGGER_TOKEN` silindi.
   - Fonlama: public devnet RPC faucet'i kapalı (`requestAirdrop` → 410 "The RPC faucet is closed on this cluster"), Helius devnet `requestAirdrop` → 500. Adres faucet.solana.com'dan kullanıcı tarafından fonlanır (`npm run receipt:airdrop` yalnız bakiye/airdrop denemesi).
+- Prompt 7 kararları (2026-12-13):
+  - Panel: `web/` (Vite + React + TS, kendi CSS'i, UI kütüphanesi yok), canlı https://agentguard-web.devorun.workers.dev. Pages yerine Workers statik varlıkları (Worker `agentguard-web`, kod yok): `agentguard.pages.dev` alınmış, pages.dev kullanıcının ağında engelli. Yayın: `cd web && npm run deploy` (kökteki wrangler'ı kullanır). TASARIM §12.
+  - Tema: sıcak koyu (#17120e), lime ALLOW/marka, amber MANUAL_CONFIRM, sıcak kırmızı BLOCK; soğuk renk yok. Fontlar Space Grotesk + JetBrains Mono (Bunny Fonts). Logo tek dosya `web/public/logo.svg` (favicon da bu); `og.png` için logo değişince `cd web && npm run og`.
+  - /evidence/recent satırlarına salt-okunur `id`, `memo_status`, `memo_signature` eklendi (kullanıcı onayı).
+  - Tarayıcı doğrulaması sunucunun modüllerini import eder (canonical, receipt, devnet RPC); imzacı repo sabitinden. Public devnet RPC tarayıcı CORS'una izin veriyor.
+  - Ekran görüntüleri: `cd web && npm run shots` (canlı siteye karşı, Playwright Chromium `web/node_modules` içinde, `PLAYWRIGHT_BROWSERS_PATH=0`; Prompt 9 videosu için de kullanılabilir). Konsol hatası, yatay taşma ve kontrast kontrolü de yapar.
+  - Yer tutucu: GitHub linki `web/src/components/Sections.tsx` içindeki `GITHUB_URL = null`; repo public olunca URL yazılıp `npm run deploy` edilecek.
