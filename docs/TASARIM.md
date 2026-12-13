@@ -80,8 +80,24 @@ Dosya: policy/default.json (policy_version alanı taşır; policy_hash = canonic
 - Gate entegrasyon seviyesindedir: Jupiter'i doğrudan çağıran bir ajan AgentGuard'ı atlayabilir. README bunu saklamaz.
 
 ## 7. Ajanlar ve kanıt
-- Mallory: test ajanı, MCP üzerinden niyet gönderir, BLOCK'ta gerçekten durur. Cloudflare Cron ile her döngüde az sayıda yeni havuzu kontrol ettirir. Token tarayıcı ürünü değildir.
-- Kanıt: kararlar saklanır, teslimden önce aynı havuzların likiditesine yeniden bakılır. Örnek iddia: "BLOCK verdiğimiz havuzların %X'i 5 gün içinde likiditesinin yarısını kaybetti." Mallory döngüsü en geç 4. prompt'ta çalışmaya başlar.
+- Mallory: test ajanı. Gerçek havuzlar için trade niyeti üretir, AgentGuard'a sorar, BLOCK'ta durur. Token tarayıcı ürünü değildir. İşlem yapmaz: ALLOW → "would proceed (no trade executed)" (`proceed`), BLOCK → "aborted" (`aborted`), MANUAL_CONFIRM → "awaiting human" (`awaiting_human`).
+- Sapma (2026-12-13, kullanıcı onayı): Mallory şimdilik MCP üzerinden değil, aynı Worker'ın scheduled handler'ı içinde karar motorunu ve evidence gatherer'ı doğrudan çağırır (kendine HTTP isteği yok). MCP Prompt 5'te gelir.
+
+### 7.1 Mallory döngüsü (Prompt 4)
+- Cron: tek ifade `0,30 * * * *` (UTC; hesaptaki 5 cron hakkından 1'i). Neden ikiye bölündü: Free planda çağrı başına 50 dış subrequest var; saatlik tek çalışma kalıcı durumda ~65 subrequest ve 40 Jupiter isteği isterdi (§10).
+  - :00 çalışması = yeni kararlar. :30 çalışması = vadesi gelen takipler.
+- Yeni kararlar (her :00'da 5 havuz):
+  - 3 yeni havuz: `new_pools` (sayfa 1'den başlayıp en fazla 3 sayfa), `reserve_in_usd` null değil ve 2.000–500.000 $ arası, mint daha önce kontrol edilmemiş.
+  - 2 trending havuz: `trending_pools`, mint daha önce kontrol edilmemiş, `reserve_in_usd` null değil (takipte %50 likidite düşüşü ölçülebilsin diye), stablecoin ve SOL hariç.
+  - Kontrol edilen mint = havuzun base token'ı; base token SOL/wSOL ya da stablecoin ise havuz atlanır. Aynı çalışmada bir mint bir kez.
+  - Niyet: USDC → token alım, 250 $. gatherEvidence + evaluate, sonuç D1'e (`decisions`).
+- Takip: kararın 6., 24. ve 48. saatinde (vadesi gelen ilk :30 çalışmasında; gerçek ölçüm zamanı `measured_at`'e yazılır). En eski vade önce.
+  - Ölçüm: karar anındaki havuzun güncel `reserve_in_usd`'si (tek `pools/multi` çağrısı, 30 adrese kadar) + taze 250 $ gidiş-dönüş quote'u (alım + satış, karardakiyle aynı yöntem). Alım rotası yoksa satış rotası, karar anında alınan token miktarının satış quote'uyla belirlenir.
+  - "Collapsed": likidite karar anına göre ≥ %50 düştü VEYA satış rotası yok (Jupiter 400 "Failed to get quotes") VEYA gidiş-dönüş kaybı > %50.
+  - Kriterlerden biri ölçülüp doğruysa collapsed = true; üçü de ölçülüp hiçbiri doğru değilse false; aksi halde collapsed = null ve status = `unavailable` (collapsed SAYILMAZ). Timeout / 429 / 5xx satış rotası yok sayılmaz.
+- Bütçe: çalışma başına en fazla 30 Jupiter isteği (public /check ile paylaşılan ücretsiz plan); cron Jupiter isteklerini 4 s'de 1 gönderir (kotanın yarısı, /check'e pay kalır; 30 istek ≈ 2 dk, 15 dk sınırının içinde). Dış subrequest'ler 50'nin altında tutulur (tekrar denemeler dahil). Bütçe biterse kalan iş sonraki çalışmaya kalır. Her havuz bağımsız: bir hata döngüyü durdurmaz. Çalışma sonunda istek sayıları ve süre loglanır.
+- D1'e ham CoinGecko cevabı girmez: sadece karar, kural sonuçları (id + sonuç + türetilmiş değer), aksiyon ve takip ölçümleri.
+- Raporlama: ALLOW / MANUAL_CONFIRM / BLOCK gruplarının collapse oranları (collapsed / ölçülebilen) yan yana; tek grupla iddia kurulmaz. Unavailable sayısı ayrı gösterilir.
 - Demo: Claude, MCP üzerinden AgentGuard'ı çağırır (ücretsiz, kullanıcının aboneliğiyle). Simülasyon ya da hata enjeksiyonu her yerde "SIMULATION" etiketi taşır.
 - Önceki projelerden alınan kod ya da UI bileşenleri README'de açıkça belirtilir.
 
@@ -111,6 +127,11 @@ Cloudflare Workers Free plan (2026-12-07'de resmî dokümanlardan doğrulandı; 
 | Worker boyutu | 64 MiB sıkıştırılmamış | https://developers.cloudflare.com/workers/platform/limits/ |
 | Cache API | Free sütununda var (nesne ≤ 512 MB, istek başına 50 çağrı); içerik sadece o veri merkezinde, çoğaltılmaz. Belge "custom domain'lerde işlevsel" diyor, workers.dev için açık bir ifade yok → canlı test edilir | https://developers.cloudflare.com/workers/runtime-apis/cache/ , https://developers.cloudflare.com/workers/platform/limits/ |
 | Rate limiting | Workers Rate Limiting binding (`[[ratelimits]]`, period 10 ya da 60 s); yaklaşık, her Cloudflare lokasyonunda ayrı sayar, eventually consistent. Sayfada plan kısıtı yazmıyor → deploy'da doğrulanır | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ |
+| Cron Trigger sayısı | hesap başına 5 (Worker başına değil). Hesapta 2026-12-13'te 1 kullanımda (AgentScore'un `agentscore-worker`'ı, `* * * * *`; salt okunur API sorgusuyla sayıldı, dokunulmadı) | https://developers.cloudflare.com/workers/platform/limits/ |
+| Cron çalışma süresi | CPU: Cron Trigger başına 10 ms (fetch/D1 beklemesi sayılmaz); wall time: zamanlanmış çağrı başına en fazla 15 dk | https://developers.cloudflare.com/workers/platform/limits/ |
+| Cron subrequest | çağrı başına 50 dış subrequest (Free); iç servislere (D1 vb.) 1.000 | https://developers.cloudflare.com/workers/platform/limits/ |
+| Cron zamanı | UTC; cron ekleme/değiştirme 15 dk'ya kadar yayılır, bu sürede tetiklemeler kaçabilir | https://developers.cloudflare.com/workers/configuration/cron-triggers/ |
+| D1 (Free) | 5 milyon satır okuma/gün, 100.000 satır yazma/gün (00:00 UTC sıfırlanır; aşılınca sorgular hata döner), toplam 5 GB, veritabanı başına 500 MB, 10 veritabanı, çağrı başına 50 sorgu (batch = 1 sorgu) | https://developers.cloudflare.com/d1/platform/pricing/ , https://developers.cloudflare.com/d1/platform/limits/ |
 
 Kararlar:
 - Worker adı `agentguard-api`, `*.workers.dev` üzerinde (custom domain yok, ücretsiz). Mevcut hiçbir Worker / Pages / D1 / KV / secret'a dokunulmaz.
