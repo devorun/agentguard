@@ -1,103 +1,187 @@
 # AgentGuard
 
-Deterministic, fail-closed pre-trade gate for AI agents on Solana: an agent sends a USDC → token buy intent and gets `ALLOW`, `BLOCK` or `MANUAL_CONFIRM`, backed by live CoinGecko onchain data, Jupiter round-trip quotes and Solana mint checks. *Your agent can't buy what it can't sell.*
+**A deterministic, fail-closed pre-trade gate for AI agents on Solana.** Before an agent buys a token with USDC, it asks AgentGuard and gets `ALLOW`, `MANUAL_CONFIRM` or `BLOCK`, backed by live CoinGecko onchain data, real Jupiter buy *and sell-back* quotes and Solana mint checks.
 
-> Draft — full README (setup, "How CoinGecko API is used", "How Solana is used", screenshots) comes later.
+> **Your agent can't buy what it can't sell.**
 
-## Live demo
+**Live demo: https://agentguard-gate.vercel.app**: run a live check, read the decision card with every rule, watch Mallory (the autonomous test agent) and verify a Decision Receipt in your browser.
 
-**https://agentguard-web.devorun.workers.dev** — live check, decision card with every rule, Mallory's autonomous feed, evidence stats and Decision Receipt verification in your browser. The panel only calls the public API below; it holds no keys.
+![AgentGuard: a live BLOCK decision with the rules that fired](web/screenshots/desktop-3-check-block.png)
 
-| Decision card (BLOCK, live) | Receipt verified in the browser |
-|---|---|
-| ![BLOCK decision card](web/screenshots/desktop-3-check-block.png) | ![Receipt verification PASS](web/screenshots/desktop-6-verify.png) |
-| ![Mallory feed](web/screenshots/desktop-4-mallory.png) | ![Mobile hero](web/screenshots/mobile-1-hero.png) |
+| Mallory's live feed | Receipt verified in the browser | Mobile |
+|---|---|---|
+| ![Mallory feed](web/screenshots/desktop-4-mallory.png) | ![Receipt verification PASS](web/screenshots/desktop-6-verify.png) | ![Mobile hero](web/screenshots/mobile-1-hero.png) |
 
-All screenshots (desktop 1440 px, mobile 390 px): `web/screenshots/`. Panel source: `web/` (Vite + React + TypeScript, own CSS). Run locally: `cd web && npm install && npm run dev`; deploy: `npm run deploy` (Cloudflare Workers static assets, Worker `agentguard-web`). The browser verifier imports the server's own canonical-JSON, receipt and devnet-RPC modules (`src/engine/canonical.ts`, `src/receipt/`), so it checks exactly what `npm run verify` checks. Decision Receipt verifies report integrity, not the correctness of market data.
+More screenshots (desktop 1440 px, mobile 390 px): [`web/screenshots/`](web/screenshots/).
 
-## API (draft)
+---
 
-Base URL: `https://agentguard-api.devorun.workers.dev` (Cloudflare Workers Free plan). Two networks, kept apart: Solana **mainnet is read-only** (quotes without taker, no mainnet signing, no swaps); Solana **devnet** is used only for Decision Receipt memos (below).
+## Why AgentGuard
 
-### `GET /health`
+- **Exitability, not just price.** For every intent AgentGuard gets a real Jupiter buy quote (USDC → token) and then quotes selling that exact token amount back (token → USDC). No sell route means `BLOCK`, because the agent could buy something it cannot sell. The round-trip loss and the trade's share of pool liquidity decide the rest. On live new pools this is common: a buy quote exists, but the sell-back returns "Failed to get quotes".
+- **Fail-closed and deterministic.** Each decision comes from 19 fixed TypeScript rules over live evidence, with no LLM and no single score. Missing, stale, unknown or timed-out evidence is never `ALLOW`. Every decision lists the rule, observed value, limit, source endpoint, data age, `policy_version` and `engine_version`. *AgentGuard does not confuse missing evidence with safe evidence.*
+- **Decision Receipts on Solana devnet.** Each decision's canonical JSON is hashed with SHA-256 and the hash goes into a devnet Memo transaction. Anyone can recompute the hash and find it onchain, in the browser or with `npm run verify`.
+- **Callable from any agent over MCP.** AgentGuard is a remote MCP server (Streamable HTTP, no auth, read-only). Claude Code connects with one command. The same engine is also available as plain REST.
+- **Live evidence from Mallory.** Mallory is a test agent that never trades. Every 30 minutes it either picks fresh Solana pools from CoinGecko's `new_pools` and `trending_pools` and asks AgentGuard, or follows up on earlier decisions 6, 24 and 48 hours later to see which tokens collapsed.
+
+`ALLOW` means *the intent does not violate the policy with the evidence available*. It is not a safety claim and not an executed trade. AgentGuard never signs or sends a mainnet transaction.
+
+## Try it without keys
+
+Everything below uses the public deployment. No account or key is needed.
+
+**1. The site:** https://agentguard-gate.vercel.app
+
+**2. REST (`curl`):**
+
 ```bash
-curl https://agentguard-api.devorun.workers.dev/health
-# {"ok":true,"engine_version":"0.1.0","policy_version":"2026-12-07.1",
-#  "receipts":{"network":"solana-devnet","signer":"8jhVXd9PBpRbm8y2n3bDkzfHR2mAoHSiCh8xH3smaGwF","balance_sol":9.99,"low":false,...}}
-```
-
-### `POST /check`
-Body: `{ "mint": "<base58, 32-44 chars>", "amountUsd": 1-100000, "sizes": false, "receipt": false }`
-
-```bash
-curl -X POST https://agentguard-api.devorun.workers.dev/check \
+curl -s -X POST https://agentguard-gate.vercel.app/api/check \
   -H "content-type: application/json" \
-  -d '{"mint":"So11111111111111111111111111111111111111112","amountUsd":1000}'
+  -d '{"mint":"So11111111111111111111111111111111111111112","amountUsd":250}'
 ```
 
 Response (abridged):
+
 ```json
 {
-  "decision": "ALLOW | MANUAL_CONFIRM | BLOCK",
-  "rules": [{ "id": "sell_route", "result": "ALLOW", "observed": {}, "limit": "...", "sourceEndpoint": "...", "ageSeconds": 1, "reason": "..." }],
-  "policy_version": "...", "policy_hash": "...", "engine_version": "...",
+  "decision": "ALLOW",
+  "rules": [{ "id": "sell_route", "result": "ALLOW", "observed": {}, "limit": "...", "sourceEndpoint": "...", "ageSeconds": 1, "reason": "sell quote returned" }],
+  "policy_version": "2026-12-07.1", "policy_hash": "...", "engine_version": "0.1.0",
   "sources": [{ "role": "price", "provider": "coingecko", "endpoint": "/simple/price", "status": "ok", "reference": "aggregated" }],
-  "sizeTable": [{ "amountUsd": 100, "lossPct": 0.02 }],
   "network": { "reads": "solana-mainnet" },
   "attribution": { "coingecko": { "text": "Data by Coingecko API", "url": "https://www.coingecko.com/en/api/" } }
 }
 ```
 
-- `sizes: true` adds informational round trips for $100 / $1,000 / $10,000 (≈ 10–15 s; never used for the decision).
-- Responses contain the decision, per-rule results and derived values (loss %, ratio %, deviation %, ages) — never raw provider responses.
-- Missing, stale or unavailable evidence is never `ALLOW`. `ALLOW` means the intent does not violate the policy with the evidence available; it is not a safety claim and not an executed trade.
-- Errors: `400` invalid body (with details), `404` unknown path, `405` wrong method, `429` rate limit (10 `/check` per minute per IP, approximate; `Retry-After`), `500` evidence gathering failed (treat as not allowed).
-- Price deviation uses CoinGecko's aggregated price when the token has a CoinGecko coin id (`reference: aggregated`); unlisted tokens fall back to the onchain token price (`reference: onchain_fallback`, observed time unknown).
-- `receipt: true` also publishes a Decision Receipt for this decision (see below); at most 3 per IP per hour, otherwise the decision is still returned with `receipt.status: "rate_limited"`.
-- Cache: identical `mint + amountUsd + sizes` within 60 s is served from cache; header `x-agentguard-cache: HIT|MISS`.
+| Endpoint | What it does |
+|---|---|
+| `GET /api/health` | engine and policy version, receipt signer and its devnet balance |
+| `POST /api/check` | `{ "mint", "amountUsd": 1-100000, "sizes"?: false, "receipt"?: false }` → decision with every rule |
+| `GET /api/evidence/stats` | Mallory's collapse rates per decision group (6 / 24 / 48 h) |
+| `GET /api/evidence/recent?limit=20` | Mallory's latest decisions |
+| `GET /api/evidence/receipt/:id` | a Decision Receipt (`12` = Mallory decision 12, `c3` = opt-in check receipt 3) |
+| `POST /mcp` | MCP endpoint (below) |
 
-Evidence log (Mallory test agent, no trades executed): `GET /evidence/stats` (collapse rates of ALLOW / MANUAL_CONFIRM / BLOCK decisions side by side, 6 / 24 / 48 h after the decision) and `GET /evidence/recent?limit=20`.
+- `sizes: true` adds informational round trips for $100 / $1,000 / $10,000 (≈ 10–15 s; never used for the decision). `receipt: true` also writes a Decision Receipt for this decision (3 per IP per hour).
+- Limits: 10 checks per minute per IP, shared by REST and MCP (approximate; `429` + `Retry-After`). Identical `mint + amountUsd + sizes` requests within 60 s are served from cache (`x-agentguard-cache: HIT`).
+- Errors: `400` invalid body (with details), `404`, `405`, `429`, `500` evidence gathering failed. A `500` means no decision was made, so treat it as not allowed.
 
-Data: [Data by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) · quotes by Jupiter · mint accounts via Solana mainnet RPC.
+**3. MCP in Claude Code:**
 
-## Use AgentGuard from Claude Code / any MCP client
+```bash
+claude mcp add --transport http agentguard https://agentguard-gate.vercel.app/mcp
+```
 
-AgentGuard is a remote MCP server (stateless Streamable HTTP, MCP spec 2026-07-28 with 2025-era clients supported, no auth, read-only):
+Or clone this repo and run `claude` in it: the project's [`.mcp.json`](.mcp.json) already declares the server, so just approve it when asked.
 
-`https://agentguard-api.devorun.workers.dev/mcp`
-
-- **Claude Code, from this repo:** the repo's `.mcp.json` (project scope) already declares the server `agentguard`. Run `claude` in the repo folder and approve the project MCP server when asked; `/mcp` shows it connected.
-- **Claude Code, anywhere else:**
-  ```bash
-  claude mcp add --transport http agentguard https://agentguard-api.devorun.workers.dev/mcp
-  ```
-- **Any other MCP client:** add an HTTP (Streamable HTTP) server with the URL above.
-
-Tools:
+```json
+{ "mcpServers": { "agentguard": { "type": "http", "url": "https://agentguard-gate.vercel.app/mcp" } } }
+```
 
 | Tool | Input | Returns |
 |---|---|---|
-| `agentguard_check` | `mint` (base58, 32-44 chars), `amountUsd` (1-100000), `sizes` (optional, default `false`), `receipt` (optional, default `false`: Decision Receipt on devnet) | `ALLOW` / `BLOCK` / `MANUAL_CONFIRM` with an instruction line (BLOCK: "Do not proceed.", MANUAL_CONFIRM: "Ask the human before proceeding.", ALLOW: "May proceed; no trade was executed by AgentGuard."), triggered rules with observed value / limit / reason, data ages, reference price type and network info; as text and as `structuredContent` |
-| `agentguard_evidence` | none | Mallory evidence log: per decision group the decision count, follow-up rate and 6/24/48 h collapse rates, plus the last 5 decisions |
+| `agentguard_check` | `mint`, `amountUsd`, `sizes?`, `receipt?` | the decision plus an instruction line (BLOCK: "Do not proceed.", MANUAL_CONFIRM: "Ask the human before proceeding.", ALLOW: "May proceed; no trade was executed by AgentGuard."), triggered rules with observed value / limit / reason, data ages, as text and `structuredContent` |
+| `agentguard_evidence` | none | Mallory's evidence: decisions, follow-ups and collapse rates per group, plus the last 5 decisions |
 
-- Same engine, same 60 s cache and same per-IP limit as `POST /check` (10 calls per minute per IP, shared, approximate). A rate-limited, invalid or failed call is an MCP tool error (`isError`) with a readable reason (rate limit: "Retry after 60 seconds") and is never a decision.
-- Derived values only (no raw CoinGecko data); every result carries "Data by Coingecko API".
-- Demo script with copy-paste agent prompts: [`demo/AGENT_DEMO.md`](demo/AGENT_DEMO.md). Live smoke test: `npm run smoke:mcp`.
-- The gate works at integration level: an agent that calls Jupiter directly can skip AgentGuard.
+A rate-limited, invalid or failed call is an MCP tool error (`isError`) with a readable reason. It is never a decision. A demo script with copy-paste agent prompts is in [`demo/AGENT_DEMO.md`](demo/AGENT_DEMO.md).
 
-## Decision Receipts (devnet)
+## Run it yourself
+
+**You need**
+- Node.js 22+ (developed on 24) and npm.
+- A **CoinGecko API key**: Analyst/pro (`COINGECKO_PLAN=pro`) or a free Demo key (`COINGECKO_PLAN=demo`).
+- A free **Jupiter API key** from [portal.jup.ag](https://portal.jup.ag) (free plan: 1 request per 2 s).
+- Optional: a **Helius** RPC URL for `SOLANA_RPC_URL`. The default public RPC works for local scripts, but Solana's public RPC rejects Cloudflare Workers, so the deployed Worker uses your URL as primary and PublicNode as a keyless fallback.
+- For deployment: a free Cloudflare account (Workers Free plan + D1).
+
+**Configure.** Copy [`.env.example`](.env.example) (the same file is also at [`env.example`](env.example), for file browsers that hide dotfiles) to `.env` and fill it in:
+
+```bash
+cp .env.example .env
+```
+
+```dotenv
+COINGECKO_API_KEY=
+COINGECKO_PLAN=pro
+JUPITER_API_KEY=
+SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
+```
+
+`.env` is git-ignored. Keys are sent only in request headers and never appear in responses or logs.
+
+**Run locally**
+
+```bash
+npm install
+npm run check:env        # validates .env and scans the repo for leaked key values
+npm test                 # engine, MCP, receipt and Worker tests (no network)
+npm run typecheck
+npm run check -- So11111111111111111111111111111111111111112 1000          # one live decision in the terminal
+npm run check -- So11111111111111111111111111111111111111112 1000 --sizes  # + $100 / $1k / $10k round trips
+npm run check -- --list-new                                                 # current new_pools candidates
+```
+
+**Run the API (Cloudflare Worker)**
+
+```bash
+npx wrangler login
+npx wrangler d1 create agentguard-evidence      # put the printed database_id into wrangler.toml
+npx wrangler d1 migrations apply agentguard-evidence --local
+npx wrangler dev                                # local API on http://localhost:8787 (reads the keys from .env)
+
+npx wrangler d1 migrations apply agentguard-evidence --remote
+npm run secrets:upload                          # .env keys → Worker secrets via stdin (never printed)
+npm run deploy                                  # wrangler deploy (Mallory's cron included)
+npm run smoke:mcp -- https://<your-worker>.workers.dev --api https://<your-worker>.workers.dev
+```
+
+In `wrangler.toml`, set `PUBLIC_API_BASE` to your own public address, or remove it so responses use the Worker's own URL. Decision Receipts are optional: `npm run receipt:key` creates a devnet-only signing key in memory and stores it straight as a Worker secret. Then fund the printed address on devnet ([faucet.solana.com](https://faucet.solana.com)).
+
+**Run the site**
+
+```bash
+cd web
+npm install
+npm run dev              # Vite dev server; set VITE_API_BASE=http://localhost:8787 to use a local Worker
+npm run build
+npm run shots            # Playwright screenshots + console/contrast checks against the live site
+```
+
+
+The public deployment is a Vercel project at the repo root ([`vercel.json`](vercel.json)): the static site from `web/`, plus one function, [`api/proxy.ts`](api/proxy.ts), that forwards `/api/*` and `/mcp` to the Worker. It needs two Vercel environment variables, `AGENTGUARD_API_ORIGIN` (your Worker URL) and `AGENTGUARD_PROXY_KEY`. `npm run proxy:key` generates the key in memory and uploads it to both the Worker and Vercel via stdin. Then deploy from the repo root with `npm run deploy:web` (`vercel deploy --prod`).
+
+## How CoinGecko API is used
+
+CoinGecko data drives the decision. Each check makes 3 CoinGecko requests (pro-api or demo, onchain endpoints on network `solana`). Mallory uses CoinGecko to find what to test and to measure what happened afterwards.
+
+| Endpoint | Used for | Rule / feature it drives |
+|---|---|---|
+| `/onchain/networks/solana/tokens/{mint}/info` | `mint_authority`, `freeze_authority`, `is_honeypot`, `holders.distribution_percentage.top_10`, `coingecko_coin_id` | `mint_authority`, `freeze_authority` (cross-checked with RPC), `honeypot`, `top10_holders`, choice of price reference, `age_token_info` |
+| `/simple/price?ids={coin_id}&include_last_updated_at=true` | aggregated USD price + `last_updated_at` for listed tokens | `price_deviation` (CoinGecko reference vs Jupiter's implied buy price), `age_price` |
+| `/onchain/simple/networks/solana/token_price/{mint}` | onchain price for unlisted tokens (`reference: onchain_fallback`) | `price_deviation` |
+| `/onchain/networks/solana/tokens/{mint}/pools` | pool addresses, `reserve_in_usd`, 24 h volume | `trade_to_liquidity` (pool matched to the Jupiter route's AMM, else the top-volume pool), `source_disagreement`, `age_pool` |
+| `/onchain/networks/solana/new_pools` | Mallory's fresh candidates (reserve $2k–$500k, up to 3 pages) | evidence log |
+| `/onchain/networks/solana/trending_pools` | Mallory's trending candidates | evidence log |
+| `/onchain/networks/solana/pools/multi/{addresses}` | current `reserve_in_usd` of up to 30 pools in one call | follow-up "collapsed" (liquidity −50 %) |
+
+Choices made on live data: the pool with the highest `reserve_in_usd` is never chosen on that alone, because new pools showed implausible billion-dollar reserves. For the same reason, listed tokens use the aggregated `/simple/price` as the price reference instead of the onchain token price. Raw CoinGecko responses never leave the server. The API returns only derived values (loss %, ratio %, deviation %, ages) and per-source status. Every response and every page that shows data carries "Data by Coingecko API".
+
+## How Solana is used
+
+**Mainnet, read-only:**
+- **Jupiter Swap API v2** (`/swap/v2/order` without a taker, i.e. quotes only): USDC → token buy quote and token → USDC sell-back quote; route plan used for pool matching.
+- **Solana RPC** `getAccountInfo` (jsonParsed) on the mint: `mintAuthority`, `freezeAuthority`, SPL Token vs **Token-2022**, and the Token-2022 extensions `transferFeeConfig`, `transferHook`, `permanentDelegate`, `nonTransferable` (unknown extensions → `MANUAL_CONFIRM`). RPC is authoritative over CoinGecko for authorities.
+- No mainnet signing, no swaps, no wallets.
+
+**Devnet: Decision Receipts only.**
 
 > **Decision Receipt verifies report integrity, not the correctness of market data.**
 
-Every Mallory decision (and any `/check` or `agentguard_check` call with `receipt: true`) gets a receipt: the decision's canonical JSON (recursively sorted keys; intent, the derived value each rule used with its source endpoint path and data age, rule results, decision, `policy_version`, `policy_hash`, `engine_version`, `evaluatedAt`) is hashed with SHA-256, and the hash is written to **Solana devnet** with the Memo program (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`).
+The decision's canonical JSON (recursively sorted keys; intent, the derived value each rule used with its source endpoint and data age, rule results, decision, `policy_version`, `policy_hash`, `engine_version`, `evaluatedAt`) is hashed with SHA-256 and written to devnet with the Memo program `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`:
 
-- Memo format: `agentguard:v1:<cycleId>:<hash1>,<hash2>,...` — one memo per Mallory cron cycle (`20261213T1300Z`, up to 6 hashes), one per opt-in check (`check-<id>`).
-- Signer: AgentGuard's devnet-only receipt address `8jhVXd9PBpRbm8y2n3bDkzfHR2mAoHSiCh8xH3smaGwF` (fee payer and only signer). The key exists only as a Worker secret, is used for nothing else and never on mainnet: the code refuses to send unless the RPC host names devnet **and** its genesis hash is devnet's.
-- `GET /evidence/receipt/:id` (`12` = Mallory decision 12, `c3` = check receipt 3) returns `receipt_json`, `receipt_hash`, `memo_signature`, `memo_status` (`pending` | `confirmed` | `failed`), the devnet explorer link and the signer address. If a memo cannot be sent, the decision is still stored and its receipt stays `pending` until the next :30 run resends it.
-
-**What it proves:** the decision report you are reading is byte-for-byte the one AgentGuard committed to at decision time (with that policy hash and engine version) — it was not edited afterwards. **What it does not prove:** that CoinGecko, Jupiter or RPC data were correct, that the token is safe, or that a trade happened (no trade is ever executed).
-
-Verify anyone's receipt (no key needed; reads devnet through the public RPC):
+- Memo: `agentguard:v1:<cycleId>:<hash1>,<hash2>,...`, one memo per Mallory cycle (up to 6 hashes) or per opt-in check (`check-<id>`).
+- Signer and fee payer: AgentGuard's devnet-only address `8jhVXd9PBpRbm8y2n3bDkzfHR2mAoHSiCh8xH3smaGwF`. The code refuses to send unless the RPC host names devnet **and** the genesis hash is devnet's.
+- **Verify** (no key needed; public devnet RPC; the signer address comes from this repo, not from the API):
 
 ```bash
 npm run verify -- c1
@@ -109,10 +193,85 @@ npm run verify -- c1
 # PASS  recomputed hash is in the memo
 ```
 
-`verify` recomputes the hash from `receipt_json` itself (the signer address comes from this repository, not from the API). Change a single field of the receipt and pass it with `--receipt-file <path>`: the recomputed hash is no longer in the memo → `FAIL`.
+Change one field and pass it with `--receipt-file <path>`: the recomputed hash is no longer in the memo → `FAIL`. The site's "Verify" panel runs the same check in the browser, using the same modules.
 
-Example memo transactions (devnet):
-- one Mallory cycle, 5 decision hashes (`npm run verify -- 11` … `-- 15`): https://explorer.solana.com/tx/26CkU85MTdnv9YspPZW8Uq7bvnmEWzLh2tp76QZeTMqu9sa1gMx95h9Qvo2Hxq8yXKNRGY5tnLFnSV7rpy4KFMsw?cluster=devnet
-- one opt-in `/check` receipt (`npm run verify -- c1`): https://explorer.solana.com/tx/326Q8R7r5vmB7q75v196PQh2sEfVVyqvxWzwBSSTAuGNQ5AVmjhCwuYeDugUHrAQkB6MngkUVw6PyxhJVRMWpz2a?cluster=devnet
+- Example, one Mallory cycle with 5 decision hashes (`npm run verify -- 11` … `-- 15`): https://explorer.solana.com/tx/26CkU85MTdnv9YspPZW8Uq7bvnmEWzLh2tp76QZeTMqu9sa1gMx95h9Qvo2Hxq8yXKNRGY5tnLFnSV7rpy4KFMsw?cluster=devnet
+- Example, one opt-in check receipt (`npm run verify -- c1`): https://explorer.solana.com/tx/326Q8R7r5vmB7q75v196PQh2sEfVVyqvxWzwBSSTAuGNQ5AVmjhCwuYeDugUHrAQkB6MngkUVw6PyxhJVRMWpz2a?cluster=devnet
 
-Cost: one devnet memo transaction per cycle or opt-in check (fee 0.000005 devnet SOL); `/health` shows the signer's devnet balance and a `low` warning under 0.05 SOL.
+**What a receipt proves:** the report you are reading is byte-for-byte the one AgentGuard committed to at decision time, with that policy hash and engine version. **What it does not prove:** that CoinGecko, Jupiter or RPC data were correct, that a token is safe, or that a trade happened.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A["AI agent<br/>(Claude Code, any MCP client)"] -- "MCP /mcp" --> P
+  U["Browser / curl"] -- "site, /api/*" --> P
+  P["Vercel<br/>static site + proxy function"] -- "forwards path, body,<br/>client IP + proxy key" --> W
+  subgraph CF["Cloudflare Worker (Free plan)"]
+    W["REST + MCP"] --> G["Evidence gatherer"]
+    G --> E["Deterministic engine<br/>policy/default.json"]
+    M["Mallory cron<br/>:00 decisions · :30 follow-ups"] --> G
+    E --> D[("D1 evidence log")]
+    E --> R["Decision Receipt<br/>SHA-256"]
+  end
+  G -- "token info, price, pools" --> CG["CoinGecko API<br/>(onchain)"]
+  G -- "buy + sell-back quotes" --> J["Jupiter Swap API v2"]
+  G -- "mint account" --> S["Solana mainnet RPC<br/>(read-only)"]
+  R -- "Memo tx" --> DV["Solana devnet"]
+```
+
+Same engine for REST, MCP and Mallory; same 60 s cache and per-IP limit for REST and MCP. The proxy forwards the caller's IP with a secret key, and the Worker trusts that IP only if the key matches (constant-time comparison). Otherwise it uses Cloudflare's own client IP, so a forged IP header has no effect.
+
+**Default policy** ([`policy/default.json`](policy/default.json), version `2026-12-07.1`). Any `BLOCK` → `BLOCK`; else any `MANUAL_CONFIRM` → `MANUAL_CONFIRM`; else `ALLOW`.
+
+| Rule | ALLOW | MANUAL_CONFIRM | BLOCK |
+|---|---|---|---|
+| Sell route (token → USDC quote) | exists | — | none |
+| Round-trip loss | ≤ 3 % | 3–10 % | > 10 % |
+| Trade size / pool liquidity | ≤ 2 % | 2–10 % | > 10 % |
+| CoinGecko reference vs Jupiter buy price | ≤ 2 % | 2–5 % | > 5 % |
+| Sources disagree (ratio ≤ 2 % but loss > 3 %) | — | yes | — |
+| Freeze authority (RPC) | none or allowlisted (USDC, USDT) | — | present |
+| Mint authority (RPC) | none | present | — |
+| `is_honeypot` | "no" | "unknown" without exit evidence | "yes" |
+| Token-2022 `transferHook` | none / inactive | active or activatable | — |
+| Token-2022 `permanentDelegate` | none | present | — |
+| Token-2022 `nonTransferable` | none | — | present |
+| Unknown Token-2022 extension | — | present | — |
+| Token-2022 transfer fee | ≤ 3 % | 3–10 % | > 10 % |
+| Top 10 holders (CoinGecko, Beta) | ≤ 50 % or SOL / USDC / USDT | > 50 % | — |
+| Data age: quote ≤ 60 s, price / pool ≤ 15 min, token info ≤ 7 days | within | stale / unknown / unavailable | — |
+
+## Evidence
+
+Live numbers: **https://agentguard-gate.vercel.app/api/evidence/stats** (and the "Evidence" section of the site).
+
+**Method.** Every 30 minutes (UTC) Mallory runs one of two jobs. At :00 it makes 5 new decisions: 3 tokens from `new_pools` (reserve $2k–$500k) and 2 from `trending_pools`, each a $250 USDC → token buy intent. At :30 it measures each earlier decision once its follow-up is due, at 6, 24 and 48 hours. Mallory never trades: `ALLOW` → "would proceed (no trade executed)", `BLOCK` → "aborted", `MANUAL_CONFIRM` → "awaiting human".
+
+A token counts as **collapsed** if its pool liquidity fell ≥ 50 % since the decision, **or** there is no sell route, **or** the $250 round-trip loss is > 50 %. If none of the three can be measured, the follow-up counts as *unavailable*, not as collapsed. A timeout or 429 is never read as "no route". Collapse rate = collapsed / measurable, shown **per decision group side by side** (ALLOW vs MANUAL_CONFIRM vs BLOCK) rather than as a claim about one group.
+
+| Group | Decisions | 6 h collapse rate (n) | 24 h (n) | 48 h (n) |
+|---|---|---|---|---|
+| ALLOW | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+| MANUAL_CONFIRM | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+| BLOCK | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+
+## Limitations & honesty
+
+- **The gate works at integration level.** An agent that calls Jupiter directly can skip AgentGuard; it protects agents that are wired to ask first.
+- **A quote is not an execution guarantee.** Round-trip loss is the estimated instant exit cost at decision time. Prices and liquidity can change a second later.
+- **A receipt verifies report integrity, not market data.** It proves the report was not edited after the decision. It does not prove the inputs were right.
+- **Early data, small sample.** Mallory started on 13 Dec 2026. Collapse rates rest on a few dozen decisions and are reported with their `n`. Read them as an early signal, not a statistic.
+- **Holder data is CoinGecko Beta.** Top holders may include pool or exchange accounts. That rule can only ask for confirmation (`MANUAL_CONFIRM`), never `BLOCK`.
+- `ALLOW` is not "safe" and not "buy". AgentGuard labels no token a scam and executes no trades. It is not investment advice.
+- Free plans everywhere: Cloudflare Workers Free, the Jupiter free plan (1 request per 2 s, shared by all checks) and Vercel Hobby. Under load, checks hit rate limits, and a quote that times out gives `MANUAL_CONFIRM`, never `ALLOW`.
+
+## Built during the hackathon
+
+Built from scratch during the CoinGecko × Superteam "Long Tail" hackathon (AI Agents track), 7–15 December 2026. No code or UI components were taken from earlier projects. Dependencies are listed in `package.json` and `web/package.json`.
+
+## Attribution & license
+
+- [Data by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) (per the [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide)).
+- Quotes by [Jupiter](https://jup.ag). Mint accounts via Solana RPC (Helius, PublicNode). Receipts on Solana devnet.
+- License: [MIT](LICENSE) © 2026 AgentGuard contributors.
