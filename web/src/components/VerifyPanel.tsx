@@ -184,7 +184,7 @@ export function VerifyPanel({ requestId }: { requestId: { id: string; n: number 
           ))}
         </ol>
         {outcome && (
-          <div className={`result-banner ${outcome.verdict === "PASS" ? "pass" : "fail"}`} role="status">
+          <div className={`result-banner ${outcome.verdict === "PASS" ? "pass" : outcome.verdict === "FAIL" ? "fail" : "warn"}`} role="status">
             <span className="big-verdict">{outcome.verdict}</span>
             <span>
               Receipt {outcome.id}

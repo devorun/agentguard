@@ -4,6 +4,7 @@ import { EvidenceStats } from "./components/EvidenceStats";
 import { Hero } from "./components/Hero";
 import { MalloryFeed } from "./components/MalloryFeed";
 import { VerifyPanel } from "./components/VerifyPanel";
+import { Footer, ForAgents, HowItWorks } from "./components/Sections";
 
 export function App() {
   const [verifyReq, setVerifyReq] = useState<{ id: string; n: number } | null>(null);
@@ -34,7 +35,10 @@ export function App() {
         <MalloryFeed onVerify={verify} />
         <EvidenceStats />
         <VerifyPanel requestId={verifyReq} />
+        <HowItWorks />
+        <ForAgents />
       </main>
+      <Footer />
     </>
   );
 }
