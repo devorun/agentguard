@@ -84,3 +84,19 @@ test("attribution uses the Builder Kit wording", async () => {
   const { ATTRIBUTION } = await import("../src/worker.ts");
   assert.equal(ATTRIBUTION.coingecko.text, "Data by Coingecko API");
 });
+
+test("receipt option: boolean only, absent by default, not part of the decision", () => {
+  assert.deepEqual(validateCheck({ mint: SOL, amountUsd: 10, receipt: true }), { ok: true, value: { mint: SOL, amountUsd: 10, sizes: false, receipt: true } });
+  assert.equal(validateCheck({ mint: SOL, amountUsd: 10, receipt: "yes" }).ok, false);
+  assert.equal("receipt" in (validateCheck({ mint: SOL, amountUsd: 10, receipt: false }) as { value: object }).value, false);
+});
+
+test("/health shows the receipt signer (not configured without secrets); receipt endpoint validates ids", async () => {
+  const b = (await (await call("/health")).json()) as { receipts: { configured: boolean; signer: string; network: string; note: string } };
+  assert.equal(b.receipts.configured, false);
+  assert.equal(b.receipts.network, "solana-devnet");
+  assert.equal(b.receipts.signer, "8jhVXd9PBpRbm8y2n3bDkzfHR2mAoHSiCh8xH3smaGwF");
+  assert.match(b.receipts.note, /report integrity, not the correctness of market data/);
+  for (const bad of ["", "0", "abc", "c", "12x", "c0"]) assert.equal((await call(`/evidence/receipt/${bad}`)).status, 400, bad);
+  assert.equal((await call("/evidence/receipt/1", { method: "POST" })).status, 405);
+});

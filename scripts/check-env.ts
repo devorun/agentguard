@@ -84,7 +84,23 @@ for (const k of SECRET_KEYS) {
 if (rpc && rpc !== PUBLIC_RPC) {
   for (const part of urlSecrets(rpc)) secrets.push({ name: "SOLANA_RPC_URL", value: part });
 }
+// Decision Receipts: RECEIPT_RPC_URL is the Helius devnet form of SOLANA_RPC_URL (same key) → scan it as well.
+if (rpc) {
+  try {
+    const u = new URL(rpc);
+    if (u.hostname === "mainnet.helius-rpc.com") {
+      u.hostname = "devnet.helius-rpc.com";
+      for (const part of urlSecrets(u.toString())) secrets.push({ name: "RECEIPT_RPC_URL", value: part });
+    }
+  } catch {
+    // unparseable URL: nothing more to derive
+  }
+}
+// RECEIPT_SIGNER_KEY lives only as a Worker secret: never in .env.
+add("RECEIPT_SIGNER_KEY not in .env (Worker secret only)", !("RECEIPT_SIGNER_KEY" in env));
 
+const KEYPAIR_ARRAY = /\[\s*(?:\d{1,3}\s*,\s*){63}\d{1,3}\s*\]/;
+const ASSIGNED_RECEIPT_KEY = /RECEIPT_SIGNER_KEY["']?\s*[:=]\s*["']?[A-Za-z0-9+/]{43}=/;
 const files = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
   .out.split("\0")
   .filter((f) => f && !f.startsWith("node_modules/"));
@@ -94,8 +110,11 @@ for (const f of files) {
   if (!existsSync(p) || !statSync(p).isFile()) continue;
   const content = readFileSync(p, "latin1");
   for (const s of secrets) if (content.includes(s.value)) leaks.push(`${f} (${s.name})`);
+  // Private key material: a Solana keypair file (64-number array) or an assigned RECEIPT_SIGNER_KEY value.
+  if (KEYPAIR_ARRAY.test(content)) leaks.push(`${f} (keypair-like 64-byte array)`);
+  if (ASSIGNED_RECEIPT_KEY.test(content)) leaks.push(`${f} (RECEIPT_SIGNER_KEY value)`);
 }
-add(`leak scan (${files.length} files, ${secrets.length} secrets)`, leaks.length === 0, leaks.length ? `leak: yes — ${leaks.join(", ")}` : "leak: no");
+add(`leak scan (${files.length} files, ${secrets.length} secret values + key-material patterns)`, leaks.length === 0, leaks.length ? `leak: yes — ${leaks.join(", ")}` : "leak: no");
 
 // Output
 const w = Math.max(...rows.map((r) => r.check.length));

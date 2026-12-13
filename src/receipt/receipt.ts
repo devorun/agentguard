@@ -108,4 +108,18 @@ export function parseMemo(text: string): { cycleId: string; hashes: string[] } |
   return hashes.every((h) => HASH.test(h)) ? { cycleId: m[1]!, hashes } : null;
 }
 
+/** Receipt part of a /check or MCP answer (receipt: true). */
+export interface ReceiptInfo {
+  status: "pending" | "confirmed" | "failed" | "rate_limited" | "unavailable";
+  network: typeof RECEIPT_NETWORK;
+  id?: string;
+  receipt_hash?: string;
+  memo_signature?: string | null;
+  explorer?: string | null;
+  url?: string;
+  verify?: string;
+  reason?: string;
+  note: typeof RECEIPT_WORDING;
+}
+
 export const explorerTxUrl = (signature: string) => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;

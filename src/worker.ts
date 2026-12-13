@@ -10,11 +10,14 @@ import { gatherEvidence } from "./evidence/gather.js";
 import type { Sourced } from "./lib/sourced.js";
 import { createSolanaRpc } from "./data/solana-rpc.js";
 import { allowRequest, cacheGet, cacheKeyUrl, cachedMintAccount, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
-import { d1ReceiptStore, d1Store, evidenceStats, recentDecisions } from "./evidence/store.js";
+import { d1ReceiptStore, d1Store, evidenceStats, getReceipt, insertCheckReceipt, parseReceiptId, receiptQuota, recentDecisions } from "./evidence/store.js";
+import { sha256Hex } from "./engine/canonical.js";
+import { buildReceipt, explorerTxUrl, MEMO_PROGRAM_ADDRESS, RECEIPT_NETWORK, RECEIPT_SIGNER_ADDRESS, RECEIPT_WORDING, sealReceipt, type ReceiptInfo } from "./receipt/receipt.js";
+import { LAMPORTS_PER_SOL } from "./receipt/devnet.js";
 import type { KeyPairSigner } from "@solana/kit";
 import { createDevnetRpc, type DevnetRpc } from "./receipt/devnet.js";
 import { receiptSigner } from "./receipt/memo-tx.js";
-import { createMemoSender, type MemoSender } from "./receipt/publish.js";
+import { createMemoSender, publishCycle, type MemoSender } from "./receipt/publish.js";
 import { ACTION_TEXT, COLLAPSE, HORIZONS_H, MALLORY_AMOUNT_USD, phaseFor, type Action } from "./mallory/logic.js";
 import { runMallory, type RunReport } from "./mallory/run.js";
 import { handleMcp, MCP_PATH, type McpDeps } from "./mcp/server.js";
@@ -33,7 +36,8 @@ export const ATTRIBUTION = {
 
 export const NETWORK = {
   reads: "solana-mainnet",
-  mode: "read-only: Jupiter quotes without taker, CoinGecko onchain data, Solana RPC mint account; no signing, no swaps",
+  mode: "read-only: Jupiter quotes without taker, CoinGecko onchain data, Solana RPC mint account; no mainnet signing, no swaps",
+  receipts: "solana-devnet: Decision Receipt memos only (AgentGuard's devnet-only key)",
 } as const;
 
 const CORS: Record<string, string> = {
@@ -101,6 +105,8 @@ export interface CheckResponse extends Decision {
   network: typeof NETWORK;
   attribution: typeof ATTRIBUTION;
   disclaimer: string;
+  /** only with receipt: true */
+  receipt?: ReceiptInfo;
 }
 
 export async function runCheck(req: CheckRequest, env: Env): Promise<CheckResponse> {
@@ -158,8 +164,15 @@ async function handleCheck(request: Request, env: Env): Promise<Response> {
   const v = validateCheck(body);
   if (!v.ok) return json({ error: "invalid request", details: v.errors }, 400);
   try {
-    const c = await cachedCheck(new URL(request.url).origin, v.value, env);
-    return new Response(c.text, {
+    const origin = new URL(request.url).origin;
+    const c = await cachedCheck(origin, v.value, env);
+    let text = c.text;
+    if (v.value.receipt) {
+      const result = JSON.parse(c.text) as CheckResponse;
+      result.receipt = await issueCheckReceipt(env, ip, origin, result);
+      text = JSON.stringify(result);
+    }
+    return new Response(text, {
       status: 200,
       headers: {
         "content-type": "application/json; charset=utf-8",
@@ -231,7 +244,7 @@ export async function runScheduled(phase: "decisions" | "followups", env: Env): 
   });
 }
 
-const ENDPOINTS = ["GET /health", "POST /check", "GET /evidence/stats", "GET /evidence/recent?limit=20", "POST /mcp (MCP Streamable HTTP)"];
+const ENDPOINTS = ["GET /health", "POST /check", "GET /evidence/stats", "GET /evidence/recent?limit=20", "GET /evidence/receipt/:id", "POST /mcp (MCP Streamable HTTP)"];
 
 const EVIDENCE_METHOD = {
   agent: "Mallory (test agent, no trades executed)",
@@ -264,6 +277,120 @@ async function handleEvidence(pathname: string, params: URLSearchParams, env: En
   }
 }
 
+// ---- Decision Receipts (Prompt 6, TASARIM §6.1) ----
+
+const RECEIPT_PATH = "/evidence/receipt/";
+/** receipt: true quota: per IP per hour, plus a global cap that protects the devnet fee balance */
+export const RECEIPT_QUOTA = { perIpPerHour: 3, globalPerHour: 30 } as const;
+const LOW_BALANCE_SOL = 0.05;
+
+const receiptBase = { network: RECEIPT_NETWORK, note: RECEIPT_WORDING } as const;
+
+/** Opt-in receipt for one /check or MCP decision: single-hash memo. The decision is returned whatever happens here. */
+async function issueCheckReceipt(env: Env, ip: string, origin: string, result: CheckLike | CheckResponse): Promise<ReceiptInfo> {
+  const rx = receiptDeps(env);
+  if (!rx) return { ...receiptBase, status: "unavailable", reason: "receipts not configured" };
+  try {
+    const ipHash = (await sha256Hex(`agentguard-receipt-quota:${ip}`)).slice(0, 16);
+    const q = await receiptQuota(env.EVIDENCE_DB, ipHash, new Date(Date.now() - 3600_000).toISOString());
+    if (q.ip >= RECEIPT_QUOTA.perIpPerHour) return { ...receiptBase, status: "rate_limited", reason: `${RECEIPT_QUOTA.perIpPerHour} receipts per IP per hour` };
+    if (q.global >= RECEIPT_QUOTA.globalPerHour) return { ...receiptBase, status: "rate_limited", reason: `${RECEIPT_QUOTA.globalPerHour} receipts per hour in total` };
+    const sealed = await sealReceipt(buildReceipt(result));
+    const id = await insertCheckReceipt(env.EVIDENCE_DB, { created_at: new Date().toISOString(), ip_hash: ipHash, mint: result.intent.mint, decision: result.decision, ...sealed });
+    const row = { table: "check_receipts" as const, id, hash: sealed.receipt_hash, cycle: `check-${id}`, signature: null, attempts: 0, validUntil: null };
+    const rep = await publishCycle(rx.sender, d1ReceiptStore(env.EVIDENCE_DB), [row], { confirmTries: 1, confirmDelayMs: 2000 });
+    const sig = rep.sent[0] ?? null;
+    return {
+      ...receiptBase,
+      status: rep.confirmed ? "confirmed" : rep.failed ? "failed" : "pending",
+      id: `c${id}`,
+      receipt_hash: sealed.receipt_hash,
+      memo_signature: sig,
+      explorer: sig ? explorerTxUrl(sig) : null,
+      url: `${origin}${RECEIPT_PATH}c${id}`,
+      verify: `npm run verify -- c${id}`,
+      ...(rep.errors.length ? { reason: "memo not sent yet; retried by the next :30 run" } : {}),
+    };
+  } catch (e) {
+    return { ...receiptBase, status: "unavailable", reason: `receipt error: ${e instanceof Error ? e.name : "Error"}` };
+  }
+}
+
+/** GET /evidence/receipt/:id — "123" = Mallory decision, "c45" = /check receipt. A pending memo is re-checked once. */
+async function handleReceipt(rawId: string, origin: string, env: Env): Promise<Response> {
+  const ref = parseReceiptId(rawId);
+  if (!ref) return json({ error: "receipt id must be a decision id (e.g. 12) or a check receipt id (e.g. c3)" }, 400);
+  try {
+    const r = await getReceipt(env.EVIDENCE_DB, ref);
+    if (!r) return json({ error: "not found" }, 404);
+    if (!r.receipt_json || !r.receipt_hash) return json({ error: "this decision predates Decision Receipts (no receipt stored)", id: r.id }, 404);
+    let status = r.memo_status;
+    const rx = receiptDeps(env);
+    if (status === "pending" && r.memo_signature && rx) {
+      try {
+        const [s] = await rx.rpc.signatureStatuses([r.memo_signature]);
+        if (s && s.err === null && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
+          await d1ReceiptStore(env.EVIDENCE_DB).markStatus([{ table: ref.table, id: ref.id, hash: r.receipt_hash, cycle: r.receipt_cycle ?? "", signature: r.memo_signature, attempts: r.memo_attempts, validUntil: null }], "confirmed");
+          status = "confirmed";
+        }
+      } catch {
+        // keep the stored status; the :30 run confirms it later
+      }
+    }
+    return json({
+      id: r.id,
+      kind: r.kind,
+      created_at: r.created_at,
+      mint: r.mint,
+      decision: r.decision,
+      receipt_json: r.receipt_json,
+      receipt_hash: r.receipt_hash,
+      hash_algorithm: "SHA-256 of receipt_json (canonical JSON, recursively sorted keys)",
+      memo_cycle: r.receipt_cycle,
+      memo_format: "agentguard:v1:<cycleId>:<hash1>,<hash2>,...",
+      memo_signature: r.memo_signature,
+      memo_status: status,
+      memo_attempts: r.memo_attempts,
+      network: RECEIPT_NETWORK,
+      explorer: r.memo_signature ? explorerTxUrl(r.memo_signature) : null,
+      signer: RECEIPT_SIGNER_ADDRESS,
+      memo_program: MEMO_PROGRAM_ADDRESS,
+      verify: `npm run verify -- ${r.id}`,
+      url: `${origin}${RECEIPT_PATH}${r.id}`,
+      note: RECEIPT_WORDING,
+      attribution: ATTRIBUTION,
+    });
+  } catch (e) {
+    return json({ error: "evidence store unavailable", detail: e instanceof Error ? e.name : "Error" }, 503);
+  }
+}
+
+// Receipt signer balance for /health, kept 60 s per isolate (one devnet request per isolate per minute at most).
+let balanceCache: { at: number; lamports: number | null } | null = null;
+async function receiptHealth(env: Env) {
+  const rx = receiptDeps(env);
+  const base = { network: RECEIPT_NETWORK, signer: RECEIPT_SIGNER_ADDRESS, memo_program: MEMO_PROGRAM_ADDRESS, note: RECEIPT_WORDING };
+  if (!rx) return { ...base, configured: false };
+  if (!balanceCache || Date.now() - balanceCache.at > 60_000) {
+    let lamports: number | null = null;
+    try {
+      lamports = await rx.rpc.balanceLamports(RECEIPT_SIGNER_ADDRESS);
+    } catch {
+      lamports = null;
+    }
+    balanceCache = { at: Date.now(), lamports };
+  }
+  const sol = balanceCache.lamports === null ? null : balanceCache.lamports / LAMPORTS_PER_SOL;
+  const low = sol !== null && sol < LOW_BALANCE_SOL;
+  return {
+    ...base,
+    configured: true,
+    balance_sol: sol,
+    low,
+    ...(sol === null ? { warning: "balance unavailable" } : low ? { warning: `low: below ${LOW_BALANCE_SOL} SOL; receipts may stop until the signer is funded on devnet` } : {}),
+  };
+}
+
 /** MCP tools reuse the /check cache path, the CHECK_LIMITER key and the D1 evidence queries. */
 function mcpDeps(request: Request, env: Env): McpDeps {
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
@@ -274,6 +401,7 @@ function mcpDeps(request: Request, env: Env): McpDeps {
       const c = await cachedCheck(origin, req, env);
       return { result: JSON.parse(c.text) as CheckLike, cache: c.cache };
     },
+    receipt: (result) => issueCheckReceipt(env, ip, origin, result),
     evidence: async () => {
       const [stats, recent] = await Promise.all([evidenceStats(env.EVIDENCE_DB), recentDecisions(env.EVIDENCE_DB, 5)]);
       return { stats, recent };
@@ -294,7 +422,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (pathname === "/health") {
       if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
-      return json({ ok: true, engine_version: ENGINE_VERSION, policy_version: policy.policy_version });
+      return json({ ok: true, engine_version: ENGINE_VERSION, policy_version: policy.policy_version, network: NETWORK, receipts: await receiptHealth(env) });
     }
     if (pathname === "/check") {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 405, { allow: "POST" });
@@ -303,6 +431,10 @@ export default {
     if (pathname === "/evidence/stats" || pathname === "/evidence/recent") {
       if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
       return handleEvidence(pathname, new URL(request.url).searchParams, env);
+    }
+    if (pathname.startsWith(RECEIPT_PATH)) {
+      if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
+      return handleReceipt(pathname.slice(RECEIPT_PATH.length), new URL(request.url).origin, env);
     }
     if (pathname === MCP_PATH) return handleMcp(request, mcpDeps(request, env));
     return json({ error: "not found", endpoints: ENDPOINTS }, 404);

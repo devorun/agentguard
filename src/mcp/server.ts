@@ -14,6 +14,8 @@ export interface McpDeps {
   allow(): Promise<boolean>;
   /** Cached /check path (same cache keys as POST /check). */
   check(req: CheckRequest): Promise<{ result: CheckLike; cache: string }>;
+  /** Decision Receipt for a returned decision (receipt: true); never changes the decision. */
+  receipt?(result: CheckLike): Promise<NonNullable<CheckLike["receipt"]>>;
   evidence(): Promise<{ stats: StatsLike; recent: RecentLike[] }>;
   attribution: CheckLike["attribution"];
   rateLimit: { limit: number; periodSeconds: number };
@@ -45,12 +47,17 @@ export const CHECK_INPUT_SCHEMA = {
       default: false,
       description: "Optional. Also return informational round trips for 100 / 1,000 / 10,000 USD (slower, ~10-15 s). Never used for the decision.",
     },
+    receipt: {
+      type: "boolean",
+      default: false,
+      description: "Optional. Publish a Decision Receipt: the decision's SHA-256 in a Solana devnet memo (max 3 per IP per hour). Verifies report integrity, not the correctness of market data.",
+    },
   },
   required: ["mint", "amountUsd"],
   additionalProperties: false,
 } as const satisfies JsonSchemaType;
 
-const CHECK_KEYS = new Set(["mint", "amountUsd", "sizes"]);
+const CHECK_KEYS = new Set(["mint", "amountUsd", "sizes", "receipt"]);
 
 /** Validates agentguard_check arguments with the same rules as POST /check (single source of truth). */
 export function validateCheckArgs(input: unknown): { ok: true; value: CheckRequest } | { ok: false; errors: string[] } {
@@ -78,6 +85,7 @@ const CHECK_OUTPUT_SCHEMA = {
     triggered_rules: { type: "array" },
     data_ages_seconds: { type: "object" },
     reference_price: { type: ["string", "null"] },
+    receipt: { type: "object" },
     network: { type: "object" },
     attribution: { type: "object" },
   },
@@ -132,6 +140,7 @@ export function createAgentGuardServer(d: McpDeps): McpServer {
       }
       try {
         const { result, cache } = await d.check(v.value);
+        if (v.value.receipt && d.receipt) result.receipt = await d.receipt(result);
         const s = summarizeCheck(result, cache);
         d.log?.("mcp_check", { decision: s.decision, cache });
         return { content: [{ type: "text", text: checkText(s) }], structuredContent: s };

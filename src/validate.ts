@@ -5,6 +5,8 @@ export interface CheckRequest {
   mint: string;
   amountUsd: number;
   sizes: boolean;
+  /** optional Decision Receipt (devnet memo); never part of the decision or its cache key */
+  receipt?: boolean;
 }
 
 /** Validates the POST /check body; returns the parsed request or a list of problems. */
@@ -19,6 +21,9 @@ export function validateCheck(body: unknown): { ok: true; value: CheckRequest } 
     errors.push("amountUsd must be a number between 1 and 100000");
   }
   if (b.sizes !== undefined && typeof b.sizes !== "boolean") errors.push("sizes must be a boolean if given");
+  if (b.receipt !== undefined && typeof b.receipt !== "boolean") errors.push("receipt must be a boolean if given");
   if (errors.length) return { ok: false, errors };
-  return { ok: true, value: { mint: b.mint as string, amountUsd: b.amountUsd as number, sizes: b.sizes === true } };
+  const value: CheckRequest = { mint: b.mint as string, amountUsd: b.amountUsd as number, sizes: b.sizes === true };
+  if (b.receipt === true) value.receipt = true;
+  return { ok: true, value };
 }

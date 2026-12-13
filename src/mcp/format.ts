@@ -1,6 +1,7 @@
 // MCP tool output shaping (pure; no I/O, no Workers types).
 // Only derived values leave this module: provider prices and reserves are dropped (TASARIM §11).
 import type { Decision, RuleResult, Verdict } from "../engine/types.js";
+import type { ReceiptInfo } from "../receipt/receipt.js";
 
 export const INSTRUCTION: Record<Verdict, string> = {
   BLOCK: "Do not proceed.",
@@ -17,6 +18,7 @@ export interface CheckLike extends Decision {
   network: { reads: string; mode: string };
   attribution: { coingecko: { text: string; url: string }; onchain: { text: string; url: string } };
   disclaimer: string;
+  receipt?: ReceiptInfo;
 }
 
 export interface McpRule {
@@ -49,6 +51,7 @@ export interface CheckSummary {
   cache: string;
   disclaimer: string;
   attribution: CheckLike["attribution"];
+  receipt?: ReceiptInfo;
 }
 
 /** Rule value for MCP: provider prices / reserves are replaced by the derived figures. */
@@ -78,7 +81,7 @@ export function summarizeCheck(r: CheckLike, cache: string): CheckSummary {
     data_ages_seconds: { quote: age(AGE_IDS.quote), price: age(AGE_IDS.price), pools: age(AGE_IDS.pools), token_info: age(AGE_IDS.token_info) },
     reference_price: r.sources.find((s) => s.role === "price")?.reference ?? null,
     sources: r.sources.map((s) => ({ role: s.role, provider: s.provider, status: s.status })),
-    network: { reads: r.network.reads, mode: r.network.mode, decision_receipt: "not issued (devnet memo comes in a later version)" },
+    network: { reads: r.network.reads, mode: r.network.mode, decision_receipt: r.receipt ? `${r.receipt.status}${r.receipt.id ? ` (${r.receipt.id})` : ""} on ${r.receipt.network}` : "not requested (receipt: true publishes a devnet memo)" },
     policy_version: r.policy_version,
     policy_hash: r.policy_hash,
     engine_version: r.engine_version,
@@ -89,6 +92,7 @@ export function summarizeCheck(r: CheckLike, cache: string): CheckSummary {
     attribution: r.attribution,
   };
   if (r.sizeTable) out.size_table = r.sizeTable;
+  if (r.receipt) out.receipt = r.receipt;
   return out;
 }
 
@@ -115,6 +119,10 @@ export function checkText(s: CheckSummary): string {
     lines.push(`Round-trip loss by size (informational): ${s.size_table.map((x) => `${x.amountUsd} USD ${x.lossPct === null ? `unavailable (buy ${x.buy}, sell ${x.sell})` : `${x.lossPct}%`}`).join("; ")}`);
   }
   lines.push(`Network: reads ${s.network.reads} (${s.network.mode}); decision receipt ${s.network.decision_receipt}`);
+  if (s.receipt) {
+    const x = s.receipt;
+    lines.push(`Decision Receipt: ${x.status}${x.id ? ` ${x.id}` : ""}${x.receipt_hash ? `, sha256 ${x.receipt_hash}` : ""}${x.explorer ? `, ${x.explorer}` : ""}${x.reason ? ` (${x.reason})` : ""}. ${x.note}`);
+  }
   lines.push(`Policy ${s.policy_version}, engine ${s.engine_version}${s.simulation ? ", SIMULATION" : ""}`);
   lines.push(s.disclaimer);
   lines.push(`${s.attribution.coingecko.text} (${s.attribution.coingecko.url}) · ${s.attribution.onchain.text} (${s.attribution.onchain.url})`);
