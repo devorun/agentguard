@@ -1,8 +1,8 @@
 import { API_BASE, PUBLIC_SITE } from "../api";
 import { Attribution, CopyButton, NetworkBadges } from "./Common";
 
-/** Placeholder until the repository is public (see docs/DEVIR.md). */
-export const GITHUB_URL: string | null = null;
+/** Public source repository (MIT). */
+export const GITHUB_URL: string | null = "https://github.com/devorun/agentguard";
 
 const STEPS = [
   { t: "Intent", d: "An agent wants to buy a token with USDC: mint + amount. Over MCP or plain REST." },

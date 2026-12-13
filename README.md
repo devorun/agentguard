@@ -4,7 +4,7 @@
 
 > **Your agent can't buy what it can't sell.**
 
-**Live demo: https://agentguard-gate.vercel.app**: run a live check, read the decision card with every rule, watch Mallory (the autonomous test agent) and verify a Decision Receipt in your browser.
+**Live demo: https://agentguard-gate.vercel.app** · **Source: https://github.com/devorun/agentguard**. On the site you can run a live check, read the decision card with every rule, watch Mallory (the autonomous test agent) and verify a Decision Receipt in your browser.
 
 ![AgentGuard: a live BLOCK decision with the rules that fired](web/screenshots/desktop-3-check-block.png)
 
@@ -93,6 +93,13 @@ A rate-limited, invalid or failed call is an MCP tool error (`isError`) with a r
 - A free **Jupiter API key** from [portal.jup.ag](https://portal.jup.ag) (free plan: 1 request per 2 s).
 - Optional: a **Helius** RPC URL for `SOLANA_RPC_URL`. The default public RPC works for local scripts, but Solana's public RPC rejects Cloudflare Workers, so the deployed Worker uses your URL as primary and PublicNode as a keyless fallback.
 - For deployment: a free Cloudflare account (Workers Free plan + D1).
+
+**Get the code**
+
+```bash
+git clone https://github.com/devorun/agentguard
+cd agentguard
+```
 
 **Configure.** Copy [`.env.example`](.env.example) (the same file is also at [`env.example`](env.example), for file browsers that hide dotfiles) to `.env` and fill it in:
 
