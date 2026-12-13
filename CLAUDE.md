@@ -5,6 +5,7 @@ Her oturum önce şunları okur: CLAUDE.md, docs/TASARIM.md, docs/ILERLEME.md.
 - Ücretli servis yok; ödeme ya da kart isteyen hiçbir hesap veya servis açılmaz, ücretli seçeneğe basılmaz. LLM API'si yok.
 - .env ve cüzdan dosyaları açılmaz, yazdırılmaz, loglanmaz. Anahtarlar sadece header ile gönderilir.
 - Private key/seed istenmez, kabul edilmez. İmza, gerçek swap ve mainnet işlemi yok; devnet dışında işlem gerekirse önce kullanıcı onayı alınır.
+- İstisna (kullanıcı onaylı): yalnızca devnet Decision Receipt imza anahtarı üretilebilir; Worker secret'ı olarak saklanır, yazdırılmaz/diske yazılmaz; mainnet'te asla kullanılmaz.
 - Push, PR ya da issue yalnızca kullanıcı isterse açılır. Güvenlik açığı public yazılmaz, kullanıcıya bildirilir.
 - Önceki güvenlik araştırmalarına ait hiçbir bulgu, isim ya da detay repoda, README'de veya videoda anılmaz.
 - Uydurma yok: endpoint ve alan adı tahmin edilmez, gerçek cevapla doğrulanır.

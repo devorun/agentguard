@@ -79,6 +79,30 @@ Dosya: policy/default.json (policy_version alanı taşır; policy_hash = canonic
 - Decision Receipt: canonical JSON (snapshot + kaynak durumları + policy hash + engine sürümü + karar) → SHA-256 → devnet memo. "Rapor bütünlüğünü doğrular, piyasa verisinin doğruluğunu değil."
 - Gate entegrasyon seviyesindedir: Jupiter'i doğrudan çağıran bir ajan AgentGuard'ı atlayabilir. README bunu saklamaz.
 
+### 6.1 Decision Receipt doğrulamaları (Prompt 6, 2026-12-13)
+| Konu | Doğrulanan | Kaynak |
+|---|---|---|
+| Memo program | `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr` (Memo v2): devnet ve mainnet'te executable, sahibi `BPFLoader2111…` (yükseltilemez yükleyici). Resmî JS istemcisi `@solana-program/memo@0.16.0` artık `Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH` ("Memo v4", Pinocchio) adresini kullanıyor; o program `BPFLoaderUpgradeab1e…` sahipli, yani yükseltilebilir. Belgelerdeki log örnekleri MemoSq… | https://www.solana-program.com/docs/memo , https://github.com/solana-program/memo , getAccountInfo canlı (devnet + mainnet) |
+| Memo boyutu | "an unsigned instruction can support single-byte UTF-8 of up to 566 bytes"; sınır sabit bayt değil compute (UTF-8 doğrulama + imzacı doğrulama + log); geçersiz UTF-8 → hata. Hesap verilirse hepsi işlemin imzacısı olmalı | https://www.solana-program.com/docs/memo |
+| İşlem boyutu | legacy / v0 işlem en fazla 1232 bayt (`LEGACY_TRANSACTION_SIZE_LIMIT = 1232` @solana/kit 8.6.0; v1 4096). solana.com/docs sayfaları bu tarihte 429 döndü | node_modules/@solana/transactions/dist/types/transaction-size-limits.d.ts |
+| @solana/kit | 8.6.0 (npm). İmza Web Crypto Ed25519 ile ("Kit uses the primitives built-in to JavaScript's Web Crypto API"); desteklenen çalışma ortamı tablosunda "Cloudflare workerd v1.20230419.0". Özel anahtar `createKeyPairSignerFromPrivateKeyBytes` → kaynakta `importKey("pkcs8", …)` | https://www.solanakit.com/docs/advanced-guides/keypairs , https://github.com/anza-xyz/kit |
+| Workers Web Crypto | Ed25519: sign/verify, generateKey, importKey, exportKey var; "Cloudflare will not support raw import of private keys" → pkcs8 içe aktarma (kit'in yolu) uygun | https://developers.cloudflare.com/workers/runtime-apis/web-crypto/ |
+| Canlı Workers denemesi | `wrangler dev --remote` (Cloudflare kenarı, deploy yok, geçici dosya silindi): kit `generateKeyPairSigner` + `signBytes` + `verifySignature` → doğrulandı | 2026-12-13 ölçüm |
+| Devnet RPC (Workers'tan) | public `https://api.devnet.solana.com` → HTTP 403 "Your IP or provider is blocked from this endpoint" (mainnet'teki gibi). Helius devnet (`devnet.helius-rpc.com`, mevcut Helius anahtarı) → 200; `getGenesisHash` = `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG` (devnet), memo programı executable. Yerelden public devnet çalışıyor (verify ve airdrop oradan) | 2026-12-13 ölçüm |
+| Genesis hash'leri | devnet `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`, mainnet `5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d` | getGenesisHash canlı (public devnet / mainnet) |
+| Helius Free | "Monthly Credits 1M", "RPC Rate Limit 10 req/s"; plan tablosu devnet'i ayrıca LaserStream için anıyor, standart devnet RPC URL formatı belgede bulunamadı → canlı deneyle doğrulandı | https://www.helius.dev/docs/billing/plans.md |
+| Devnet airdrop | faucet.solana.com: "Maximum of 2 requests every 8 hours", GitHub girişi limiti artırır; sayfa ajanların faucet'i kullanmamasını, CLI'yi (`solana airdrop`) öneriyor → web faucet'i yalnızca kullanıcı kullanır. RPC `requestAirdrop` limiti B adımında canlı ölçülür | https://faucet.solana.com |
+
+Kararlar (Decision Receipt):
+- Program: Memo v2 `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`. Gerekçe: yükseltilemez yükleyicide, belgelerdeki 566 bayt sınırı ona ait. Memo talimatına hesap eklenmez (imzasız memo); imzacı işlemin fee payer'ı olan AgentGuard makbuz adresidir ve verify bunu işlemin ilk imzacısından kontrol eder.
+- Bağımlılık: yalnız `@solana/kit@8.6.0` (exact). Memo talimatı elle kurulur (program adresi + UTF-8 veri, hesap yok); `@solana-program/memo` eklenmez.
+- Memo biçimi: `agentguard:v1:<cycleId>:<hash1>,<hash2>,...` (ASCII). Kodda üst sınır 566 bayt; bir memo'ya en fazla 8 hash girer, fazlası ayrı memo'ya bölünür. Tek /check makbuzu: `agentguard:v1:check-<id>:<hash>`.
+- Devnet RPC (Worker): Helius devnet URL'i Worker secret'ı `RECEIPT_RPC_URL` (`.env`'deki Helius URL'inden host değiştirilerek türetilir, stdin ile yüklenir). Yerel script'ler (airdrop, verify) anahtarsız public devnet kullanır; verify için anahtar gerekmez.
+- Mainnet koruması: `sendTransaction`'dan önce (1) RPC host'unda "mainnet" geçiyorsa reddedilir, (2) `getGenesisHash` devnet genesis'ine eşit değilse reddedilir (izolat başına önbellek). İkisinden biri tutmazsa işlem gönderilmez, hata döner.
+- İmza anahtarı: `RECEIPT_SIGNER_KEY` (32 bayt Ed25519 özel anahtar, base64) yalnız Worker secret'ı; bellekte üretilip stdin ile yüklenir, yazdırılmaz/diske yazılmaz. Repo'da yalnız public adres sabiti var; Worker anahtardan türettiği adres sabitle eşleşmezse göndermez.
+- Durum: `memo_status` = pending | confirmed | failed. Gönderilip onaylanmayan ya da gönderilemeyen makbuz pending kalır ve :30 çalışmasında önce imza durumu sorulur, gerekirse yeniden gönderilir; 3 başarısız denemeden sonra failed.
+- "Decision Receipt verifies report integrity, not the correctness of market data." metni makbuz cevabında ve README'de aynen yer alır.
+
 ## 7. Ajanlar ve kanıt
 - Mallory: test ajanı. Gerçek havuzlar için trade niyeti üretir, AgentGuard'a sorar, BLOCK'ta durur. Token tarayıcı ürünü değildir. İşlem yapmaz: ALLOW → "would proceed (no trade executed)" (`proceed`), BLOCK → "aborted" (`aborted`), MANUAL_CONFIRM → "awaiting human" (`awaiting_human`).
 - Sapma (2026-12-13, kullanıcı onayı): Mallory şimdilik MCP üzerinden değil, aynı Worker'ın scheduled handler'ı içinde karar motorunu ve evidence gatherer'ı doğrudan çağırır (kendine HTTP isteği yok). MCP Prompt 5'te gelir.
