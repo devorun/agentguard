@@ -9,6 +9,7 @@ export const MIN_INTERVAL_MS: Record<Provider, number> = {
   jupiter: 2000,
   coingecko: 150,
   "solana-rpc": 250,
+  "solana-devnet": 100,
 };
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -36,6 +37,7 @@ export const requestCounter: Record<Provider, number> = {
   jupiter: 0,
   coingecko: 0,
   "solana-rpc": 0,
+  "solana-devnet": 0,
 };
 
 /**

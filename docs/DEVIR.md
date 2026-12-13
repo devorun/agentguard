@@ -29,3 +29,7 @@
   - MCP: `POST https://agentguard-api.devorun.workers.dev/mcp`, resmî SDK `@modelcontextprotocol/server@2.5.0` `createMcpHandler` (stateless, DO/oturum yok). Kod: src/mcp/server.ts (araçlar + handler), src/mcp/format.ts (saf çıktı biçimi, talimat satırları), src/validate.ts (/check ile ortak doğrulama). TASARIM §11.
   - Araçlar: `agentguard_check` (mint, amountUsd, sizes) ve `agentguard_evidence`. /check ile aynı motor, aynı 60 s önbellek (`cachedCheck`), aynı per-IP limit (`check:<ip>`, her tools/call bir hak). Hatalar `isError` sonuç; hiçbiri karar değil.
   - Repo kökünde `.mcp.json` (sunucu `agentguard`, type http). Demo: demo/AGENT_DEMO.md. Canlı test: `npm run smoke:mcp`.
+- Prompt 6 kararları (2026-12-13, sürüyor):
+  - Decision Receipt imza adresi (yalnız devnet, public): `8jhVXd9PBpRbm8y2n3bDkzfHR2mAoHSiCh8xH3smaGwF`. Özel anahtar yalnız Worker secret'ı `RECEIPT_SIGNER_KEY` (`npm run receipt:key` bellekte üretip stdin ile yükledi; yazdırılmadı, diske yazılmadı). Yeniden üretmek bilinçli `--rotate` ister; adres değişirse `src/receipt/receipt.ts` sabiti de değişmeli.
+  - Devnet RPC (Worker): `RECEIPT_RPC_URL` secret'ı = `.env`'deki Helius URL'inin devnet host'lu hâli (`npm run secrets:upload` türetir). Public devnet RPC Workers'a 403 veriyor.
+  - Fonlama: public devnet RPC faucet'i kapalı (`requestAirdrop` → 410 "The RPC faucet is closed on this cluster"), Helius devnet `requestAirdrop` → 500. Adres faucet.solana.com'dan kullanıcı tarafından fonlanır (`npm run receipt:airdrop` yalnız bakiye/airdrop denemesi).

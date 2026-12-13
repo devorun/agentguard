@@ -1,7 +1,8 @@
 // Every piece of external evidence carries where it came from and how old it is.
 // "unknown" / "unavailable" are never coerced to false or 0: value stays null.
 
-export type Provider = "coingecko" | "jupiter" | "solana-rpc";
+/** solana-devnet = Decision Receipt memo transactions only (never market data) */
+export type Provider = "coingecko" | "jupiter" | "solana-rpc" | "solana-devnet";
 export type Network = "mainnet" | "devnet";
 export type SourceStatus = "ok" | "unavailable" | "stale" | "unknown";
 

@@ -12,7 +12,10 @@
     "smoke:mcp": "tsx scripts/mcp-smoke.ts",
     "types:worker": "wrangler types",
     "deploy": "wrangler deploy",
-    "secrets:upload": "tsx scripts/upload-secrets.ts"
+    "secrets:upload": "tsx scripts/upload-secrets.ts",
+    "receipt:key": "tsx scripts/receipt-key.ts",
+    "receipt:airdrop": "tsx scripts/receipt-airdrop.ts",
+    "verify": "tsx scripts/verify.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
