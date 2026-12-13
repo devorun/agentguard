@@ -3,7 +3,10 @@ import type { CheckLike } from "../../src/mcp/format";
 import type { ReceiptInfo } from "../../src/receipt/receipt";
 import type { Verdict } from "../../src/engine/types";
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? "https://agentguard-api.devorun.workers.dev";
+// Same-origin API: the Vercel site proxies /api/* and /mcp to the Worker (vercel.json + api/proxy.ts).
+export const API_BASE: string = import.meta.env.VITE_API_BASE ?? "/api";
+/** Public address shown in copy-paste snippets (MCP config, curl). */
+export const PUBLIC_SITE = "https://agentguard-gate.vercel.app";
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const COINGECKO_API_URL = "https://www.coingecko.com/en/api";
 

@@ -1,4 +1,4 @@
-import { API_BASE } from "../api";
+import { API_BASE, PUBLIC_SITE } from "../api";
 import { Attribution, CopyButton, NetworkBadges } from "./Common";
 
 /** Placeholder until the repository is public (see docs/DEVIR.md). */
@@ -38,12 +38,12 @@ const MCP_JSON = `{
   "mcpServers": {
     "agentguard": {
       "type": "http",
-      "url": "${API_BASE}/mcp"
+      "url": "${PUBLIC_SITE}/mcp"
     }
   }
 }`;
-const MCP_ADD = `claude mcp add --transport http agentguard ${API_BASE}/mcp`;
-const CURL = `curl -s -X POST ${API_BASE}/check \\
+const MCP_ADD = `claude mcp add --transport http agentguard ${PUBLIC_SITE}/mcp`;
+const CURL = `curl -s -X POST ${PUBLIC_SITE}/api/check \\
   -H "content-type: application/json" \\
   -d '{"mint":"So11111111111111111111111111111111111111112","amountUsd":250}'`;
 

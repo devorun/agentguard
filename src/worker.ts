@@ -22,6 +22,14 @@ import { ACTION_TEXT, COLLAPSE, HORIZONS_H, MALLORY_AMOUNT_USD, phaseFor, type A
 import { runMallory, type RunReport } from "./mallory/run.js";
 import { handleMcp, MCP_PATH, type McpDeps } from "./mcp/server.js";
 import type { CheckLike } from "./mcp/format.js";
+import { clientIp, publicBase } from "./proxy-trust.js";
+
+/** Public proxy (Prompt 8): shared key (Worker secret) and the public API base used in response URLs ([vars]). */
+interface ProxyEnv {
+  AGENTGUARD_PROXY_KEY?: string;
+  PUBLIC_API_BASE?: string;
+}
+const proxyEnv = (env: Env) => env as unknown as ProxyEnv;
 
 const policy = policyJson as Policy;
 const SIZES_USD = [100, 1000, 10000];
@@ -146,7 +154,7 @@ export async function runCheck(req: CheckRequest, env: Env): Promise<CheckRespon
 }
 
 async function handleCheck(request: Request, env: Env): Promise<Response> {
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const { ip } = await clientIp(request, proxyEnv(env).AGENTGUARD_PROXY_KEY);
   const rl = await allowRequest(env.CHECK_LIMITER, ip);
   if (!rl.ok) {
     return json({ error: `rate limit: ${RATE_LIMIT.limit} /check per ${RATE_LIMIT.periodSeconds} s per IP` }, 429, { "retry-after": String(RATE_LIMIT.periodSeconds) });
@@ -169,7 +177,7 @@ async function handleCheck(request: Request, env: Env): Promise<Response> {
     let text = c.text;
     if (v.value.receipt) {
       const result = JSON.parse(c.text) as CheckResponse;
-      result.receipt = await issueCheckReceipt(env, ip, origin, result);
+      result.receipt = await issueCheckReceipt(env, ip, publicBase(request, proxyEnv(env).PUBLIC_API_BASE), result);
       text = JSON.stringify(result);
     }
     return new Response(text, {
@@ -287,7 +295,7 @@ const LOW_BALANCE_SOL = 0.05;
 const receiptBase = { network: RECEIPT_NETWORK, note: RECEIPT_WORDING } as const;
 
 /** Opt-in receipt for one /check or MCP decision: single-hash memo. The decision is returned whatever happens here. */
-async function issueCheckReceipt(env: Env, ip: string, origin: string, result: CheckLike | CheckResponse): Promise<ReceiptInfo> {
+async function issueCheckReceipt(env: Env, ip: string, base: string, result: CheckLike | CheckResponse): Promise<ReceiptInfo> {
   const rx = receiptDeps(env);
   if (!rx) return { ...receiptBase, status: "unavailable", reason: "receipts not configured" };
   try {
@@ -307,7 +315,7 @@ async function issueCheckReceipt(env: Env, ip: string, origin: string, result: C
       receipt_hash: sealed.receipt_hash,
       memo_signature: sig,
       explorer: sig ? explorerTxUrl(sig) : null,
-      url: `${origin}${RECEIPT_PATH}c${id}`,
+      url: `${base}${RECEIPT_PATH}c${id}`,
       verify: `npm run verify -- c${id}`,
       ...(rep.errors.length ? { reason: "memo not sent yet; retried by the next :30 run" } : {}),
     };
@@ -317,7 +325,7 @@ async function issueCheckReceipt(env: Env, ip: string, origin: string, result: C
 }
 
 /** GET /evidence/receipt/:id — "123" = Mallory decision, "c45" = /check receipt. A pending memo is re-checked once. */
-async function handleReceipt(rawId: string, origin: string, env: Env): Promise<Response> {
+async function handleReceipt(rawId: string, base: string, env: Env): Promise<Response> {
   const ref = parseReceiptId(rawId);
   if (!ref) return json({ error: "receipt id must be a decision id (e.g. 12) or a check receipt id (e.g. c3)" }, 400);
   try {
@@ -356,7 +364,7 @@ async function handleReceipt(rawId: string, origin: string, env: Env): Promise<R
       signer: RECEIPT_SIGNER_ADDRESS,
       memo_program: MEMO_PROGRAM_ADDRESS,
       verify: `npm run verify -- ${r.id}`,
-      url: `${origin}${RECEIPT_PATH}${r.id}`,
+      url: `${base}${RECEIPT_PATH}${r.id}`,
       note: RECEIPT_WORDING,
       attribution: ATTRIBUTION,
     });
@@ -392,16 +400,16 @@ async function receiptHealth(env: Env) {
 }
 
 /** MCP tools reuse the /check cache path, the CHECK_LIMITER key and the D1 evidence queries. */
-function mcpDeps(request: Request, env: Env): McpDeps {
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+function mcpDeps(request: Request, env: Env, ip: string): McpDeps {
   const origin = new URL(request.url).origin;
+  const base = publicBase(request, proxyEnv(env).PUBLIC_API_BASE);
   return {
     allow: async () => (await allowRequest(env.CHECK_LIMITER, ip)).ok,
     check: async (req) => {
       const c = await cachedCheck(origin, req, env);
       return { result: JSON.parse(c.text) as CheckLike, cache: c.cache };
     },
-    receipt: (result) => issueCheckReceipt(env, ip, origin, result),
+    receipt: (result) => issueCheckReceipt(env, ip, base, result),
     evidence: async () => {
       const [stats, recent] = await Promise.all([evidenceStats(env.EVIDENCE_DB), recentDecisions(env.EVIDENCE_DB, 5)]);
       return { stats, recent };
@@ -434,9 +442,14 @@ export default {
     }
     if (pathname.startsWith(RECEIPT_PATH)) {
       if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
-      return handleReceipt(pathname.slice(RECEIPT_PATH.length), new URL(request.url).origin, env);
+      return handleReceipt(pathname.slice(RECEIPT_PATH.length), publicBase(request, proxyEnv(env).PUBLIC_API_BASE), env);
     }
-    if (pathname === MCP_PATH) return handleMcp(request, mcpDeps(request, env));
+    if (pathname === MCP_PATH) {
+      const { ip } = await clientIp(request, proxyEnv(env).AGENTGUARD_PROXY_KEY);
+      // The public site's origin is ours too (requests relayed by the proxy keep the caller's Origin).
+      const publicHost = proxyEnv(env).PUBLIC_API_BASE ? new URL(publicBase(request, proxyEnv(env).PUBLIC_API_BASE)).hostname : null;
+      return handleMcp(request, mcpDeps(request, env, ip), publicHost ? [publicHost] : []);
+    }
     return json({ error: "not found", endpoints: ENDPOINTS }, 404);
   },
 } satisfies ExportedHandler<Env>;

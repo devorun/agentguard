@@ -18,7 +18,8 @@
   },
   "include": [
     "src",
-    "scripts"
+    "scripts",
+    "api"
   ],
   "exclude": [
     "src/worker.ts",

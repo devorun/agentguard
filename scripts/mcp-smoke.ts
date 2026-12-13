@@ -1,9 +1,16 @@
 // Live smoke test of the remote MCP endpoint (no keys needed; read-only).
-// Usage: npm run smoke:mcp [-- <baseUrl>]   (default https://agentguard-api.devorun.workers.dev)
+// Usage: npm run smoke:mcp [-- <siteUrl>] [--api <apiBase>]
+//   default site https://agentguard-gate.vercel.app: MCP at <site>/mcp, REST at <site>/api (the public proxy).
+//   Direct Worker: npm run smoke:mcp -- <workerUrl> --api <workerUrl>
 // Steps: initialize → notifications/initialized → tools/list → agentguard_check SOL 250 (ALLOW expected)
 //        → agentguard_check on a BLOCK mint from /evidence/recent (BLOCK expected) → agentguard_evidence.
-const BASE = (process.argv[2] ?? "https://agentguard-api.devorun.workers.dev").replace(/\/$/, "");
+const argv = process.argv.slice(2);
+const apiFlag = argv.indexOf("--api");
+const apiArg = apiFlag >= 0 ? argv[apiFlag + 1] : undefined;
+const positional = argv.filter((a, i) => !a.startsWith("--") && !(apiFlag >= 0 && i === apiFlag + 1));
+const BASE = (positional[0] ?? "https://agentguard-gate.vercel.app").replace(/\/$/, "");
 const MCP = `${BASE}/mcp`;
+const API = (apiArg ?? `${BASE}/api`).replace(/\/$/, "");
 const SOL = "So11111111111111111111111111111111111111112";
 const PROTOCOL = "2025-11-25";
 // Provider values / raw CoinGecko attribute names that must never appear in MCP output (derived values only).
@@ -32,7 +39,7 @@ async function rpc(method: string, params?: unknown, notification = false) {
 }
 
 async function pickBlockMint(): Promise<string | null> {
-  const r = await fetch(`${BASE}/evidence/recent?limit=50`);
+  const r = await fetch(`${API}/evidence/recent?limit=50`);
   const j = (await r.json()) as { decisions: { mint: string; decision: string; triggered_rules: { id: string; result: string }[] }[] };
   const hit = j.decisions.find((d) => d.decision === "BLOCK" && d.triggered_rules.some((x) => (x.id === "sell_route" || x.id === "round_trip_loss") && x.result === "BLOCK"));
   return hit?.mint ?? null;

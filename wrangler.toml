@@ -20,6 +20,8 @@ namespace_id = "48211"
 # (api.mainnet-beta.solana.com returns 403 to Workers.)
 [vars]
 SOLANA_RPC_FALLBACK_URL = "https://solana-rpc.publicnode.com"
+# Public base for URLs in responses (receipt links): the Vercel site proxies /api/* to this Worker (Prompt 8).
+PUBLIC_API_BASE = "https://agentguard-gate.vercel.app/api"
 
 # Mallory loop (Prompt 4): one cron expression (1 of the account's 5 Free cron slots).
 # :00 = new decisions, :30 = due follow-ups (Free: 50 external subrequests per invocation).

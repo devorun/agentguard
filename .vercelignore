@@ -1,0 +1,14 @@
+# Vercel uploads only what the site and the proxy need (allowlist). Never .env, fixtures, .wrangler or node_modules.
+/*
+!/api
+!/web
+!/src
+!/package.json
+!/vercel.json
+/web/node_modules
+/web/dist
+/web/screenshots
+/web/scripts
+/web/.vercel
+/web/.env*
+/web/wrangler.toml

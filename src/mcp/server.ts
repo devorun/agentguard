@@ -178,9 +178,9 @@ export function createAgentGuardServer(d: McpDeps): McpServer {
 }
 
 /** POST /mcp (and the methods the SDK answers itself, e.g. GET/DELETE → 405). */
-export async function handleMcp(request: Request, deps: McpDeps): Promise<Response> {
-  // Spec: servers MUST validate Origin; a present Origin other than our own host gets 403. No Origin (CLI clients) passes.
-  const rejected = originValidationResponse(request, [new URL(request.url).hostname]);
+export async function handleMcp(request: Request, deps: McpDeps, extraHosts: string[] = []): Promise<Response> {
+  // Spec: servers MUST validate Origin; a present Origin other than our own host (or the public site's host) gets 403. No Origin (CLI clients) passes.
+  const rejected = originValidationResponse(request, [new URL(request.url).hostname, ...extraHosts]);
   if (rejected) return rejected;
   const handler = createMcpHandler(() => createAgentGuardServer(deps), {
     maxRequestBodySize: MAX_MCP_BODY_BYTES,
