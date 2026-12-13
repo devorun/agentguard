@@ -43,4 +43,6 @@ Response (abridged):
 - Price deviation uses CoinGecko's aggregated price when the token has a CoinGecko coin id (`reference: aggregated`); unlisted tokens fall back to the onchain token price (`reference: onchain_fallback`, observed time unknown).
 - Cache: identical `mint + amountUsd + sizes` within 60 s is served from cache; header `x-agentguard-cache: HIT|MISS`.
 
+Evidence log (Mallory test agent, no trades executed): `GET /evidence/stats` (collapse rates of ALLOW / MANUAL_CONFIRM / BLOCK decisions side by side, 6 / 24 / 48 h after the decision) and `GET /evidence/recent?limit=20`.
+
 Data: [Data by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) · quotes by Jupiter · mint accounts via Solana mainnet RPC.
