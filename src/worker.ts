@@ -10,6 +10,9 @@ import { gatherEvidence } from "./evidence/gather.js";
 import type { Sourced } from "./lib/sourced.js";
 import { createSolanaRpc } from "./data/solana-rpc.js";
 import { allowRequest, cacheGet, cacheKeyUrl, cachedMintAccount, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
+import { d1Store } from "./evidence/store.js";
+import { phaseFor } from "./mallory/logic.js";
+import { runMallory, type RunReport } from "./mallory/run.js";
 
 const policy = policyJson as Policy;
 const SIZES_USD = [100, 1000, 10000];
@@ -194,7 +197,23 @@ async function handleCheck(request: Request, env: Env): Promise<Response> {
   }
 }
 
+/** Mallory loop (cron "0,30 * * * *"): :00 new decisions, :30 follow-ups. Logs one JSON line per run. */
+export async function runScheduled(phase: "decisions" | "followups", env: Env): Promise<RunReport> {
+  const cfg = loadConfig(env as unknown as Record<string, string | undefined>);
+  const rpc = createSolanaRpc(cfg);
+  return runMallory(phase, {
+    cfg,
+    store: d1Store(env.EVIDENCE_DB),
+    mintAccount: cachedMintAccount((m) => rpc.getMintAccount(m)),
+    log: (msg, data) => console.log(JSON.stringify({ msg, ...data })),
+  });
+}
+
 export default {
+  async scheduled(controller, env): Promise<void> {
+    await runScheduled(phaseFor(controller.scheduledTime), env);
+  },
+
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
