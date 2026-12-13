@@ -72,7 +72,7 @@ const isConfirmed = (s: SignatureStatus | null) => !!s && s.err === null && (s.c
 const errText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message.slice(0, 160)}` : "error");
 
 /**
- * Sends one memo per ≤ 8 hashes of a cycle (rows must share the cycle id), then polls briefly for confirmation.
+ * Sends one memo per ≤ 6 hashes of a cycle (rows must share the cycle id), then polls briefly for confirmation.
  * A failed send leaves the rows pending (retried later); nothing here throws.
  */
 export async function publishCycle(sender: MemoSender, store: ReceiptStore, rows: PendingReceipt[], o: PublishOptions = {}, report = emptyReport()): Promise<PublishReport> {

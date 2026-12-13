@@ -44,7 +44,8 @@ async function main() {
   } catch (e) {
     add("receipt_json parses, SHA-256 recomputed", false, e instanceof Error ? e.message : "parse error");
   }
-  if (body.receipt_hash !== computed) add("API receipt_hash (informational)", true, `differs from recomputed: API ${body.receipt_hash}`);
+  const notes: string[] = [];
+  if (body.receipt_hash !== computed) notes.push(`NOTE  API receipt_hash ${body.receipt_hash} differs from the recomputed hash (the memo decides)`);
 
   const sig: string | null = body.memo_signature ?? null;
   if (!sig) {
@@ -71,6 +72,7 @@ async function main() {
   }
 
   for (const c of checks) console.log(`${c.pass ? "PASS" : "FAIL"}  ${c.name}: ${c.detail}`);
+  for (const n of notes) console.log(n);
   const ok = checks.every((c) => c.pass);
   console.log(`\n${ok ? "PASS" : "FAIL"}  receipt ${id}${body.decision ? ` (${body.decision}, ${body.mint})` : ""}${body.explorer ? `\n${body.explorer}` : ""}`);
   console.log(RECEIPT_WORDING);

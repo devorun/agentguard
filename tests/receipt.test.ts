@@ -66,7 +66,7 @@ test("receipt: schema fields, derived values only (no provider prices / reserves
   assert.ok(!json.includes("coingeckoUsd") && !json.includes("reserveUsd") && !json.includes("jupiterImpliedUsd"));
 });
 
-test("memo: format, 566-byte limit, split past 8 hashes, parse round trip", () => {
+test("memo: format, 566-byte limit, split past 6 hashes (compute margin), parse round trip", () => {
   const cycle = cycleIdFor("2026-12-13T12:00:07.123Z");
   assert.equal(cycle, "20261213T1200Z");
   assert.equal(maxHashesPerMemo(cycle), 8);
@@ -76,7 +76,7 @@ test("memo: format, 566-byte limit, split past 8 hashes, parse round trip", () =
   assert.equal(one[0]!.memo, `agentguard:v1:20261213T1200Z:${five.join(",")}`);
   assert.equal(utf8Bytes(one[0]!.memo), 353);
   const nine = memosFor(cycle, Array.from({ length: 9 }, (_, i) => h(i + 1)));
-  assert.deepEqual(nine.map((m) => m.hashes.length), [8, 1]);
+  assert.deepEqual(nine.map((m) => m.hashes.length), [6, 3]);
   for (const m of nine) assert.ok(utf8Bytes(m.memo) <= MEMO_MAX_BYTES);
   assert.deepEqual(parseMemo(one[0]!.memo), { cycleId: cycle, hashes: five });
   assert.equal(memoText(checkCycleId(42), [h(9)]), `agentguard:v1:check-42:${h(9)}`);
@@ -92,7 +92,7 @@ test("memo transaction: signed v0 tx with the receipt key fits 1232 bytes; a for
   const signer = await receiptSigner(b64, s.address);
   assert.equal(signer.address, s.address);
   await assert.rejects(receiptSigner(b64), /does not match/); // not AgentGuard's published address
-  const memo = memosFor("20261213T1200Z", Array.from({ length: 8 }, (_, i) => h(i + 1)))[0]!.memo;
+  const memo = memoText("20261213T1200Z", Array.from({ length: 8 }, (_, i) => h(i + 1))); // largest memo that fits 566 B
   const tx = await signedMemoTransaction(signer, { blockhash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", lastValidBlockHeight: 100n }, memo);
   assert.ok(tx.sizeBytes <= 1232, `size ${tx.sizeBytes}`);
   assert.match(tx.signature, /^[1-9A-HJ-NP-Za-km-z]{64,88}$/);

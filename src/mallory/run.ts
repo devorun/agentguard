@@ -189,7 +189,7 @@ async function decisionsPhase(cfg: AgentGuardConfig, deps: MalloryDeps, budget: 
     }
   }
 
-  // One memo for the cycle's receipt hashes (split only past 8 hashes). A failure leaves them pending for the :30 retry.
+  // One memo for the cycle's receipt hashes (split only past 6 hashes). A failure leaves them pending for the :30 retry.
   if (deps.receipts && receiptRows.length) {
     const r = deps.receipts;
     try {

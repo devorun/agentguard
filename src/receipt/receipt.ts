@@ -14,6 +14,11 @@ export const RECEIPT_SCHEMA_VERSION = "1";
 export const MEMO_PREFIX = "agentguard:v1";
 /** Memo docs: an unsigned memo instruction supports up to 566 bytes of single-byte UTF-8. */
 export const MEMO_MAX_BYTES = 566;
+/**
+ * Compute margin (devnet simulation 2026-12-13, Memo v2, default 200,000 CU): 1 hash 34,498 CU, 5 hashes (353 B) 125,457 CU,
+ * 8 hashes (548 B) 193,830 CU. At most 6 hashes per memo keeps ≈ 25 % headroom.
+ */
+export const MAX_HASHES_PER_MEMO = 6;
 export const RECEIPT_WORDING = "Decision Receipt verifies report integrity, not the correctness of market data.";
 export const RECEIPT_NETWORK = "solana-devnet";
 
@@ -88,9 +93,9 @@ export function maxHashesPerMemo(cycleId: string): number {
   return Math.floor((MEMO_MAX_BYTES - fixed + 1) / 65);
 }
 
-/** Splits a cycle's hashes into memos that each fit the 566-byte limit (order kept). */
+/** Splits a cycle's hashes into memos of ≤ 6 hashes that each fit the 566-byte limit (order kept). */
 export function memosFor(cycleId: string, hashes: string[]): { memo: string; hashes: string[] }[] {
-  const n = maxHashesPerMemo(cycleId);
+  const n = Math.min(maxHashesPerMemo(cycleId), MAX_HASHES_PER_MEMO);
   const out: { memo: string; hashes: string[] }[] = [];
   for (let i = 0; i < hashes.length; i += n) {
     const part = hashes.slice(i, i + n);
