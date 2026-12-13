@@ -13,11 +13,12 @@ import { allowRequest, cacheGet, cacheKeyUrl, cachedMintAccount, cachePut, coale
 import { d1Store, evidenceStats, recentDecisions } from "./evidence/store.js";
 import { ACTION_TEXT, COLLAPSE, HORIZONS_H, MALLORY_AMOUNT_USD, phaseFor, type Action } from "./mallory/logic.js";
 import { runMallory, type RunReport } from "./mallory/run.js";
+import { handleMcp, MCP_PATH, type McpDeps } from "./mcp/server.js";
+import type { CheckLike } from "./mcp/format.js";
 
 const policy = policyJson as Policy;
 const SIZES_USD = [100, 1000, 10000];
 const MAX_BODY_BYTES = 2048;
-const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 // Wording: CoinGecko Builder Kit ("Data by Coingecko API"); links per https://brand.coingecko.com/resources/attribution-guide
 export const ATTRIBUTION = {
@@ -46,27 +47,8 @@ export function json(body: unknown, status = 200, headers: Record<string, string
   });
 }
 
-export interface CheckRequest {
-  mint: string;
-  amountUsd: number;
-  sizes: boolean;
-}
-
-/** Validates the POST /check body; returns the parsed request or a list of problems. */
-export function validateCheck(body: unknown): { ok: true; value: CheckRequest } | { ok: false; errors: string[] } {
-  const errors: string[] = [];
-  if (body === null || typeof body !== "object" || Array.isArray(body)) {
-    return { ok: false, errors: ["body must be a JSON object { mint, amountUsd, sizes? }"] };
-  }
-  const b = body as Record<string, unknown>;
-  if (typeof b.mint !== "string" || !BASE58_MINT.test(b.mint)) errors.push("mint must be a base58 string of 32-44 characters");
-  if (typeof b.amountUsd !== "number" || !Number.isFinite(b.amountUsd) || b.amountUsd < 1 || b.amountUsd > 100000) {
-    errors.push("amountUsd must be a number between 1 and 100000");
-  }
-  if (b.sizes !== undefined && typeof b.sizes !== "boolean") errors.push("sizes must be a boolean if given");
-  if (errors.length) return { ok: false, errors };
-  return { ok: true, value: { mint: b.mint as string, amountUsd: b.amountUsd as number, sizes: b.sizes === true } };
-}
+export { validateCheck, type CheckRequest } from "./validate.js";
+import { validateCheck, type CheckRequest } from "./validate.js";
 
 export interface SizeRow {
   amountUsd: number;
@@ -171,30 +153,39 @@ async function handleCheck(request: Request, env: Env): Promise<Response> {
   }
   const v = validateCheck(body);
   if (!v.ok) return json({ error: "invalid request", details: v.errors }, 400);
-  const key = cacheKeyUrl(new URL(request.url).origin, v.value);
   try {
-    const cached = await cacheGet(key);
-    if (cached) {
-      const age = Math.max(0, Math.floor((Date.now() - cached.hit.storedAt) / 1000));
-      return new Response(cached.hit.body, {
-        status: 200,
-        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, "x-agentguard-cache": "HIT", "x-agentguard-cache-layer": cached.layer, age: String(age) },
-      });
-    }
-    // Concurrent identical requests in this isolate share one evidence gathering.
-    const { value: body, shared } = await coalesce(key, async () => {
-      const text = JSON.stringify(await runCheck(v.value, env));
-      await cachePut(key, text);
-      return text;
-    });
-    return new Response(body, {
+    const c = await cachedCheck(new URL(request.url).origin, v.value, env);
+    return new Response(c.text, {
       status: 200,
-      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, "x-agentguard-cache": shared ? "HIT" : "MISS", ...(shared ? { "x-agentguard-cache-layer": "inflight" } : {}) },
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        ...CORS,
+        "x-agentguard-cache": c.cache,
+        ...(c.layer ? { "x-agentguard-cache-layer": c.layer } : {}),
+        ...(c.ageSeconds !== undefined ? { age: String(c.ageSeconds) } : {}),
+      },
     });
   } catch (e) {
     // Not a decision: callers must treat this as "no ALLOW".
     return json({ error: "evidence gathering failed; treat as not allowed", detail: e instanceof Error ? e.name : "Error" }, 500);
   }
+}
+
+/** Decision via the shared 60 s cache (isolate memory + Cache API + in-flight coalescing). Used by POST /check and MCP. */
+export async function cachedCheck(origin: string, req: CheckRequest, env: Env): Promise<{ text: string; cache: "HIT" | "MISS"; layer?: string; ageSeconds?: number }> {
+  const key = cacheKeyUrl(origin, req);
+  const cached = await cacheGet(key);
+  if (cached) {
+    return { text: cached.hit.body, cache: "HIT", layer: cached.layer, ageSeconds: Math.max(0, Math.floor((Date.now() - cached.hit.storedAt) / 1000)) };
+  }
+  // Concurrent identical requests in this isolate share one evidence gathering.
+  const { value: text, shared } = await coalesce(key, async () => {
+    const t = JSON.stringify(await runCheck(req, env));
+    await cachePut(key, t);
+    return t;
+  });
+  return shared ? { text, cache: "HIT", layer: "inflight" } : { text, cache: "MISS" };
 }
 
 /** Mallory loop (cron "0,30 * * * *"): :00 new decisions, :30 follow-ups. Logs one JSON line per run. */
@@ -209,7 +200,7 @@ export async function runScheduled(phase: "decisions" | "followups", env: Env): 
   });
 }
 
-const ENDPOINTS = ["GET /health", "POST /check", "GET /evidence/stats", "GET /evidence/recent?limit=20"];
+const ENDPOINTS = ["GET /health", "POST /check", "GET /evidence/stats", "GET /evidence/recent?limit=20", "POST /mcp (MCP Streamable HTTP)"];
 
 const EVIDENCE_METHOD = {
   agent: "Mallory (test agent, no trades executed)",
@@ -242,6 +233,26 @@ async function handleEvidence(pathname: string, params: URLSearchParams, env: En
   }
 }
 
+/** MCP tools reuse the /check cache path, the CHECK_LIMITER key and the D1 evidence queries. */
+function mcpDeps(request: Request, env: Env): McpDeps {
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const origin = new URL(request.url).origin;
+  return {
+    allow: async () => (await allowRequest(env.CHECK_LIMITER, ip)).ok,
+    check: async (req) => {
+      const c = await cachedCheck(origin, req, env);
+      return { result: JSON.parse(c.text) as CheckLike, cache: c.cache };
+    },
+    evidence: async () => {
+      const [stats, recent] = await Promise.all([evidenceStats(env.EVIDENCE_DB), recentDecisions(env.EVIDENCE_DB, 5)]);
+      return { stats, recent };
+    },
+    attribution: ATTRIBUTION,
+    rateLimit: RATE_LIMIT,
+    log: (msg, data) => console.log(JSON.stringify({ msg, ...data })),
+  };
+}
+
 export default {
   async scheduled(controller, env): Promise<void> {
     await runScheduled(phaseFor(controller.scheduledTime), env);
@@ -262,6 +273,7 @@ export default {
       if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
       return handleEvidence(pathname, new URL(request.url).searchParams, env);
     }
+    if (pathname === MCP_PATH) return handleMcp(request, mcpDeps(request, env));
     return json({ error: "not found", endpoints: ENDPOINTS }, 404);
   },
 } satisfies ExportedHandler<Env>;
