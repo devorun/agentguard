@@ -12,6 +12,8 @@ import type { Policy, TradeIntent } from "../engine/types.js";
 import { gatherEvidence } from "../evidence/gather.js";
 import { requestCounter } from "../lib/http.js";
 import type { Sourced } from "../lib/sourced.js";
+import { publishCycle, retryPending, type MemoSender, type PendingReceipt, type PublishReport, type ReceiptStore } from "../receipt/publish.js";
+import { buildReceipt, cycleIdFor, sealReceipt } from "../receipt/receipt.js";
 import {
   actionFor,
   compactRules,
@@ -21,6 +23,7 @@ import {
   PICK,
   pickCandidates,
   RunBudget,
+  SUBREQUEST_BUDGET,
   type Candidate,
   type EvidenceStore,
 } from "./logic.js";
@@ -32,6 +35,10 @@ const DECISION_COST = { jupiter: 2, external: 6 };
 /** a follow-up: 2 Jupiter (pool reserves come from one shared pools/multi call) */
 const FOLLOWUP_COST = { jupiter: 2, external: 2 };
 const MAX_FOLLOWUPS_PER_RUN = 15;
+/** :00 receipt memo: genesis (once per isolate) + blockhash + send + 2 confirmation polls + 1 spare */
+export const RECEIPT_RESERVE = 6;
+/** :30 retry: at most 2 memos (≈ 1 status + 1 block height + 1 genesis + 2 × (blockhash + send + 2 polls) = 11 subrequests) */
+export const RETRY_MAX_MEMOS = 2;
 
 export interface MalloryDeps {
   cfg: AgentGuardConfig;
@@ -39,6 +46,8 @@ export interface MalloryDeps {
   nowIso?: () => string;
   mintAccount?: (mint: string) => Promise<Sourced<MintAccount>>;
   log?: (msg: string, data?: Record<string, unknown>) => void;
+  /** Decision Receipts (devnet memo); absent → decisions are stored without receipts */
+  receipts?: { sender: MemoSender; store: ReceiptStore; sleep?: (ms: number) => Promise<void> };
 }
 
 export interface DecisionSummary {
@@ -53,15 +62,20 @@ export interface RunReport {
   phase: "decisions" | "followups";
   startedAt: string;
   durationMs: number;
-  requests: { jupiter: number; coingecko: number; solanaRpc: number; external: number };
+  requests: { jupiter: number; coingecko: number; solanaRpc: number; solanaDevnet: number; external: number };
   budget: { jupiter: number; subrequests: number };
   decisions: DecisionSummary[];
   followups: { measured: number; ok: number; unavailable: number; collapsed: number; deferred: number };
   skipped: string[];
   errors: string[];
+  /** receipt memo publishing (:00) or retry (:30) */
+  receipts?: PublishReport & { cycle?: string };
 }
 
-const externalCount = () => ({ jupiter: requestCounter.jupiter, external: requestCounter.jupiter + requestCounter.coingecko + requestCounter["solana-rpc"] });
+const externalCount = () => ({
+  jupiter: requestCounter.jupiter,
+  external: requestCounter.jupiter + requestCounter.coingecko + requestCounter["solana-rpc"] + requestCounter["solana-devnet"],
+});
 
 function errName(e: unknown): string {
   return e instanceof Error ? `${e.name}: ${e.message.slice(0, 120)}` : "error";
@@ -73,13 +87,14 @@ export async function runMallory(phase: "decisions" | "followups", deps: Mallory
   // Cron share of the Jupiter free plan: 1 request / 4 s (half the quota; public /check keeps the rest).
   const cfg: AgentGuardConfig = { ...deps.cfg, jupiter: { ...deps.cfg.jupiter, minIntervalMs: CRON_JUPITER_INTERVAL_MS } };
   const t0 = Date.now();
-  const c0 = { jupiter: requestCounter.jupiter, coingecko: requestCounter.coingecko, rpc: requestCounter["solana-rpc"] };
-  const budget = new RunBudget(externalCount);
+  const c0 = { jupiter: requestCounter.jupiter, coingecko: requestCounter.coingecko, rpc: requestCounter["solana-rpc"], devnet: requestCounter["solana-devnet"] };
+  // :00 keeps RECEIPT_RESERVE subrequests for the cycle's memo (total stays under the Free plan's 50).
+  const budget = new RunBudget(externalCount, undefined, phase === "decisions" && deps.receipts ? SUBREQUEST_BUDGET - RECEIPT_RESERVE : SUBREQUEST_BUDGET);
   const report: RunReport = {
     phase,
     startedAt: now(),
     durationMs: 0,
-    requests: { jupiter: 0, coingecko: 0, solanaRpc: 0, external: 0 },
+    requests: { jupiter: 0, coingecko: 0, solanaRpc: 0, solanaDevnet: 0, external: 0 },
     budget: { jupiter: budget.jupiterLimit, subrequests: budget.subrequestLimit },
     decisions: [],
     followups: { measured: 0, ok: 0, unavailable: 0, collapsed: 0, deferred: 0 },
@@ -99,15 +114,18 @@ export async function runMallory(phase: "decisions" | "followups", deps: Mallory
     jupiter: requestCounter.jupiter - c0.jupiter,
     coingecko: requestCounter.coingecko - c0.coingecko,
     solanaRpc: requestCounter["solana-rpc"] - c0.rpc,
+    solanaDevnet: requestCounter["solana-devnet"] - c0.devnet,
     external: 0,
   };
-  report.requests.external = report.requests.jupiter + report.requests.coingecko + report.requests.solanaRpc;
+  report.requests.external = report.requests.jupiter + report.requests.coingecko + report.requests.solanaRpc + report.requests.solanaDevnet;
   log("mallory run", { ...report });
   return report;
 }
 
 async function decisionsPhase(cfg: AgentGuardConfig, deps: MalloryDeps, budget: RunBudget, report: RunReport, now: () => string) {
   const cg = createCoinGecko(cfg);
+  const cycle = cycleIdFor(report.startedAt);
+  const receiptRows: PendingReceipt[] = [];
   const taken = new Set<string>();
   const candidates: Candidate[] = [];
 
@@ -144,6 +162,7 @@ async function decisionsPhase(cfg: AgentGuardConfig, deps: MalloryDeps, budget: 
       const d = await evaluate(intent, snap, policy, createdAt);
       const action = actionFor(d.decision);
       const buy = snap.roundTrip.buy;
+      const sealed = deps.receipts ? await sealReceipt(buildReceipt(d)) : null;
       const id = await deps.store.insertDecision({
         created_at: createdAt,
         mint: c.mint,
@@ -158,11 +177,25 @@ async function decisionsPhase(cfg: AgentGuardConfig, deps: MalloryDeps, budget: 
         reserve_usd_at_decision: c.reserveUsd,
         rt_loss_pct_at_decision: roundTripLossPct(buy, snap.roundTrip.sell),
         token_amount_at_decision: buy.status === "ok" && buy.value ? buy.value.outAmount : null,
+        receipt_json: sealed?.receipt_json ?? null,
+        receipt_hash: sealed?.receipt_hash ?? null,
+        receipt_cycle: sealed ? cycle : null,
       });
+      if (sealed && id !== null) receiptRows.push({ table: "decisions", id, hash: sealed.receipt_hash, cycle, signature: null, attempts: 0, validUntil: null });
       // Mallory stops on BLOCK: nothing past the decision is attempted (and no trade is ever executed).
       report.decisions.push({ mint: c.mint, source: c.source, decision: d.decision, action, stored: id !== null });
     } catch (e) {
       report.errors.push(`decision ${c.mint}: ${errName(e)}`);
+    }
+  }
+
+  // One memo for the cycle's receipt hashes (split only past 8 hashes). A failure leaves them pending for the :30 retry.
+  if (deps.receipts && receiptRows.length) {
+    const r = deps.receipts;
+    try {
+      report.receipts = { cycle, ...(await publishCycle(r.sender, r.store, receiptRows, r.sleep ? { sleep: r.sleep } : {})) };
+    } catch (e) {
+      report.errors.push(`receipts: ${errName(e)}`);
     }
   }
 }
@@ -172,6 +205,15 @@ function mintsOf(pools: PoolSummary[]): string[] {
 }
 
 async function followupsPhase(cfg: AgentGuardConfig, deps: MalloryDeps, budget: RunBudget, report: RunReport, now: () => string) {
+  // Pending receipts first (confirm or resend, ≤ RETRY_MAX_MEMOS memos); the budget then counts these subrequests too.
+  if (deps.receipts) {
+    const r = deps.receipts;
+    try {
+      report.receipts = await retryPending(r.sender, r.store, { maxMemos: RETRY_MAX_MEMOS, ...(r.sleep ? { sleep: r.sleep } : {}) });
+    } catch (e) {
+      report.errors.push(`receipts retry: ${errName(e)}`);
+    }
+  }
   const due = await deps.store.dueFollowups(now(), MAX_FOLLOWUPS_PER_RUN + 30);
   if (due.length === 0) return;
   const batch = due.slice(0, MAX_FOLLOWUPS_PER_RUN);

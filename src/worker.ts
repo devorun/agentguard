@@ -10,7 +10,11 @@ import { gatherEvidence } from "./evidence/gather.js";
 import type { Sourced } from "./lib/sourced.js";
 import { createSolanaRpc } from "./data/solana-rpc.js";
 import { allowRequest, cacheGet, cacheKeyUrl, cachedMintAccount, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
-import { d1Store, evidenceStats, recentDecisions } from "./evidence/store.js";
+import { d1ReceiptStore, d1Store, evidenceStats, recentDecisions } from "./evidence/store.js";
+import type { KeyPairSigner } from "@solana/kit";
+import { createDevnetRpc, type DevnetRpc } from "./receipt/devnet.js";
+import { receiptSigner } from "./receipt/memo-tx.js";
+import { createMemoSender, type MemoSender } from "./receipt/publish.js";
 import { ACTION_TEXT, COLLAPSE, HORIZONS_H, MALLORY_AMOUNT_USD, phaseFor, type Action } from "./mallory/logic.js";
 import { runMallory, type RunReport } from "./mallory/run.js";
 import { handleMcp, MCP_PATH, type McpDeps } from "./mcp/server.js";
@@ -188,15 +192,42 @@ export async function cachedCheck(origin: string, req: CheckRequest, env: Env): 
   return shared ? { text, cache: "HIT", layer: "inflight" } : { text, cache: "MISS" };
 }
 
-/** Mallory loop (cron "0,30 * * * *"): :00 new decisions, :30 follow-ups. Logs one JSON line per run. */
+/** Receipt secrets (Worker secrets, never in wrangler.toml): devnet-only signing key + Helius devnet RPC URL. */
+interface ReceiptEnv {
+  RECEIPT_SIGNER_KEY?: string;
+  RECEIPT_RPC_URL?: string;
+}
+
+// Signer imported once per isolate (pkcs8 import; refuses a key that does not match the published address).
+let signerPromise: Promise<KeyPairSigner> | null = null;
+function signer(key: string): Promise<KeyPairSigner> {
+  signerPromise ??= receiptSigner(key).catch((e: unknown) => {
+    signerPromise = null;
+    throw e;
+  });
+  return signerPromise;
+}
+
+/** Devnet receipt RPC + memo sender, or null when the receipt secrets are not configured. */
+export function receiptDeps(env: Env): { rpc: DevnetRpc; sender: MemoSender } | null {
+  const e = env as unknown as ReceiptEnv;
+  if (!e.RECEIPT_SIGNER_KEY || !e.RECEIPT_RPC_URL) return null;
+  const key = e.RECEIPT_SIGNER_KEY;
+  const rpc = createDevnetRpc(e.RECEIPT_RPC_URL);
+  return { rpc, sender: createMemoSender(rpc, () => signer(key)) };
+}
+
+/** Mallory loop (cron "0,30 * * * *"): :00 new decisions (+ receipt memo), :30 follow-ups (+ receipt retry). Logs one JSON line per run. */
 export async function runScheduled(phase: "decisions" | "followups", env: Env): Promise<RunReport> {
   const cfg = loadConfig(env as unknown as Record<string, string | undefined>);
   const rpc = createSolanaRpc(cfg);
+  const rx = receiptDeps(env);
   return runMallory(phase, {
     cfg,
     store: d1Store(env.EVIDENCE_DB),
     mintAccount: cachedMintAccount((m) => rpc.getMintAccount(m)),
     log: (msg, data) => console.log(JSON.stringify({ msg, ...data })),
+    ...(rx ? { receipts: { sender: rx.sender, store: d1ReceiptStore(env.EVIDENCE_DB) } } : {}),
   });
 }
 

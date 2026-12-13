@@ -1,6 +1,8 @@
 // D1 evidence store ("agentguard-evidence", migrations/0001_evidence.sql). Workers only.
 // Stores decisions, rule results (id + result + derived value) and follow-up measurements; never provider payloads.
 import type { Verdict } from "../engine/types.js";
+import type { MemoStatus, PendingReceipt, ReceiptStore, ReceiptTable } from "../receipt/publish.js";
+import { MAX_MEMO_ATTEMPTS } from "../receipt/publish.js";
 import { HORIZONS_H, type DecisionRow, type DueFollowup, type EvidenceStore, type FollowupRow, type HorizonH, type StoredRule } from "../mallory/logic.js";
 
 const b = (v: boolean | null): number | null => (v === null ? null : v ? 1 : 0);
@@ -17,10 +19,10 @@ export function d1Store(db: D1Database): EvidenceStore {
     async insertDecision(d: DecisionRow) {
       const r = await db
         .prepare(
-          `INSERT INTO decisions (created_at, mint, pool_address, source, amount_usd, decision, rules_json, action, policy_version, engine_version, reserve_usd_at_decision, rt_loss_pct_at_decision, token_amount_at_decision)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (mint) DO NOTHING RETURNING id`,
+          `INSERT INTO decisions (created_at, mint, pool_address, source, amount_usd, decision, rules_json, action, policy_version, engine_version, reserve_usd_at_decision, rt_loss_pct_at_decision, token_amount_at_decision, receipt_json, receipt_hash, receipt_cycle, memo_status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (mint) DO NOTHING RETURNING id`,
         )
-        .bind(d.created_at, d.mint, d.pool_address, d.source, d.amount_usd, d.decision, d.rules_json, d.action, d.policy_version, d.engine_version, d.reserve_usd_at_decision, d.rt_loss_pct_at_decision, d.token_amount_at_decision)
+        .bind(d.created_at, d.mint, d.pool_address, d.source, d.amount_usd, d.decision, d.rules_json, d.action, d.policy_version, d.engine_version, d.reserve_usd_at_decision, d.rt_loss_pct_at_decision, d.token_amount_at_decision, d.receipt_json ?? null, d.receipt_hash ?? null, d.receipt_cycle ?? null, d.receipt_hash ? "pending" : null)
         .first<{ id: number }>();
       return r?.id ?? null;
     },
@@ -156,4 +158,97 @@ export async function recentDecisions(db: D1Database, limit: number): Promise<Re
       triggered_rules: rules.filter((ru) => ru.result !== "ALLOW").map((ru) => ({ id: ru.id, result: ru.result })),
     };
   });
+}
+
+// ---- Decision Receipts (Prompt 6) ----
+
+const TABLES: ReceiptTable[] = ["decisions", "check_receipts"];
+const byTable = (rows: PendingReceipt[]) => TABLES.map((t) => ({ t, ids: rows.filter((r) => r.table === t).map((r) => r.id) })).filter((x) => x.ids.length > 0);
+const qs = (n: number) => Array.from({ length: n }, () => "?").join(",");
+
+export function d1ReceiptStore(db: D1Database): ReceiptStore {
+  return {
+    async pendingReceipts(limit) {
+      const r = await db
+        .prepare(
+          `SELECT * FROM (
+             SELECT 'decisions' AS t, id, receipt_hash, receipt_cycle, memo_signature, memo_attempts, memo_valid_until, created_at FROM decisions WHERE memo_status = 'pending' AND receipt_hash IS NOT NULL
+             UNION ALL
+             SELECT 'check_receipts' AS t, id, receipt_hash, receipt_cycle, memo_signature, memo_attempts, memo_valid_until, created_at FROM check_receipts WHERE memo_status = 'pending' AND receipt_cycle <> ''
+           ) ORDER BY created_at, t, id LIMIT ?`,
+        )
+        .bind(limit)
+        .all<{ t: ReceiptTable; id: number; receipt_hash: string; receipt_cycle: string; memo_signature: string | null; memo_attempts: number; memo_valid_until: string | null }>();
+      return r.results.map((x) => ({ table: x.t, id: x.id, hash: x.receipt_hash, cycle: x.receipt_cycle, signature: x.memo_signature, attempts: x.memo_attempts, validUntil: x.memo_valid_until }));
+    },
+    async markSent(rows, signature, validUntil) {
+      const st = byTable(rows).map(({ t, ids }) =>
+        db.prepare(`UPDATE ${t} SET memo_signature = ?, memo_valid_until = ?, memo_attempts = memo_attempts + 1 WHERE id IN (${qs(ids.length)})`).bind(signature, validUntil.toString(), ...ids),
+      );
+      if (st.length) await db.batch(st);
+    },
+    async markAttemptFailed(rows) {
+      const st = byTable(rows).map(({ t, ids }) =>
+        db
+          .prepare(`UPDATE ${t} SET memo_attempts = memo_attempts + 1, memo_status = CASE WHEN memo_attempts + 1 >= ? THEN 'failed' ELSE memo_status END WHERE id IN (${qs(ids.length)})`)
+          .bind(MAX_MEMO_ATTEMPTS, ...ids),
+      );
+      if (st.length) await db.batch(st);
+    },
+    async markStatus(rows, status) {
+      const st = byTable(rows).map(({ t, ids }) => db.prepare(`UPDATE ${t} SET memo_status = ? WHERE memo_status = 'pending' AND id IN (${qs(ids.length)})`).bind(status, ...ids));
+      if (st.length) await db.batch(st);
+    },
+  };
+}
+
+export interface StoredReceipt {
+  id: string;
+  kind: "mallory" | "check";
+  created_at: string;
+  mint: string;
+  decision: Verdict;
+  receipt_json: string | null;
+  receipt_hash: string | null;
+  memo_signature: string | null;
+  memo_status: MemoStatus | null;
+  memo_attempts: number;
+  receipt_cycle: string | null;
+}
+
+/** id "123" → Mallory decision 123; "c45" → /check receipt 45. */
+export function parseReceiptId(raw: string): { table: ReceiptTable; id: number } | null {
+  const m = /^(c?)([1-9][0-9]{0,11})$/.exec(raw);
+  if (!m) return null;
+  return { table: m[1] ? "check_receipts" : "decisions", id: Number(m[2]) };
+}
+
+export async function getReceipt(db: D1Database, ref: { table: ReceiptTable; id: number }): Promise<StoredReceipt | null> {
+  const r = await db
+    .prepare(`SELECT id, created_at, mint, decision, receipt_json, receipt_hash, memo_signature, memo_status, memo_attempts, receipt_cycle FROM ${ref.table} WHERE id = ?`)
+    .bind(ref.id)
+    .first<{ id: number; created_at: string; mint: string; decision: Verdict; receipt_json: string | null; receipt_hash: string | null; memo_signature: string | null; memo_status: MemoStatus | null; memo_attempts: number; receipt_cycle: string | null }>();
+  if (!r) return null;
+  const check = ref.table === "check_receipts";
+  return { ...r, id: check ? `c${r.id}` : String(r.id), kind: check ? "check" : "mallory" };
+}
+
+/** Per-IP and global receipt counts since `sinceIso` (quota for receipt: true). */
+export async function receiptQuota(db: D1Database, ipHash: string, sinceIso: string): Promise<{ ip: number; global: number }> {
+  const r = await db
+    .prepare(`SELECT SUM(CASE WHEN ip_hash = ? THEN 1 ELSE 0 END) AS ip, COUNT(*) AS g FROM check_receipts WHERE created_at >= ?`)
+    .bind(ipHash, sinceIso)
+    .first<{ ip: number | null; g: number }>();
+  return { ip: r?.ip ?? 0, global: r?.g ?? 0 };
+}
+
+export async function insertCheckReceipt(db: D1Database, row: { created_at: string; ip_hash: string; mint: string; decision: Verdict; receipt_hash: string; receipt_json: string }): Promise<number> {
+  // The cycle id embeds the row id, so it is set right after the insert (rows with an empty cycle are never published).
+  const r = await db
+    .prepare(`INSERT INTO check_receipts (created_at, ip_hash, mint, decision, receipt_hash, receipt_json, memo_status, receipt_cycle) VALUES (?, ?, ?, ?, ?, ?, 'pending', '') RETURNING id`)
+    .bind(row.created_at, row.ip_hash, row.mint, row.decision, row.receipt_hash, row.receipt_json)
+    .first<{ id: number }>();
+  if (!r) throw new Error("check receipt insert failed");
+  await db.prepare(`UPDATE check_receipts SET receipt_cycle = ? WHERE id = ?`).bind(`check-${r.id}`, r.id).run();
+  return r.id;
 }

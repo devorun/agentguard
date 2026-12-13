@@ -175,6 +175,10 @@ export interface DecisionRow {
   reserve_usd_at_decision: number | null;
   rt_loss_pct_at_decision: number | null;
   token_amount_at_decision: string | null;
+  /** Decision Receipt (Prompt 6): canonical JSON, its SHA-256 and the memo cycle; memo_status starts 'pending' */
+  receipt_json?: string | null;
+  receipt_hash?: string | null;
+  receipt_cycle?: string | null;
 }
 
 export interface FollowupRow {
