@@ -1,4 +1,13 @@
+import { useState } from "react";
+import { CheckPanel } from "./components/CheckPanel";
+import { Hero } from "./components/Hero";
+
 export function App() {
+  const [, setVerifyId] = useState<string | null>(null);
+  const verify = (id: string) => {
+    setVerifyId(id);
+    document.getElementById("verify")?.scrollIntoView();
+  };
   return (
     <>
       <nav className="nav" aria-label="Main">
@@ -7,18 +16,18 @@ export function App() {
             <img src="/logo.svg" alt="" width="30" height="30" />
             AgentGuard
           </a>
+          <div className="nav-links">
+            <a href="#check">Check</a>
+            <a href="#mallory">Mallory</a>
+            <a href="#evidence">Evidence</a>
+            <a href="#verify">Verify</a>
+            <a href="#agents">For agents</a>
+          </div>
         </div>
       </nav>
       <main className="wrap" id="top">
-        <header className="hero">
-          <div>
-            <p className="eyebrow">Pre-trade gate for Solana AI agents</p>
-            <h1>
-              Your agent can't buy what it <em>can't sell.</em>
-            </h1>
-          </div>
-          <img className="hero-mark" src="/logo.svg" alt="AgentGuard logo" />
-        </header>
+        <Hero />
+        <CheckPanel onVerify={verify} />
       </main>
     </>
   );
