@@ -159,5 +159,25 @@
 - frontend-design skill'i bu ortamda yok; tasarım TASARIM §12'ye göre elle yapıldı.
 - İlk gerçek zamanlanmış :00 çalışması (makbuzlu), 13:00 UTC (wrangler tail): cron `0,30 * * * *` outcome ok, CPU 44 ms, wall 39,9 s, dış istek 36 (Jupiter 10 + CoinGecko 17 + RPC 5 + devnet 4), 5 karar #16–20 (MANUAL_CONFIRM 3, BLOCK 2), tek memo; 13:01:30'da 5'i de `confirmed`. 1102 yok; tail'deki 48 olayın hepsi ok. CPU Free planın 10 ms sınırının üstünde ama çağrı kesilmedi (Prompt 6'daki risk notu geçerli). `npm run verify -- 18` → PASS.
 
+## Prompt 8 — İsimsiz public adres (Vercel), README, gönderim metinleri, güvenlik denetimi, public repo
+- [x] A Vercel ön yüzü + proxy (3fe7022)
+- [x] B Public adresler (2796102)
+- [x] C README + LICENSE + env.example (a6a7bdb)
+- [x] D Gönderim metinleri docs/SUBMISSION.md (13a7e94)
+- [x] E Güvenlik denetimi (bu commit)
+- [ ] F Public repo + push
+- [ ] G Belgeler + rapor
+
+### Prompt 8 E — güvenlik denetimi (2026-12-13, push öncesi)
+- Kapsam: `git log -p --all` (56 commit, tek dal), commit mesajları dahil; tarama script'i repo dışında (değer yazdırmaz).
+- `.env` gerçek değerleri (COINGECKO_API_KEY, JUPITER_API_KEY, SOLANA_RPC_URL ve içindeki api-key) programatik karşılaştırma: geçmişte yok.
+- Desenler: `CG-…` anahtarı 0; PEM özel anahtar 0; 64 sayılık JSON dizi 0; `RECEIPT_SIGNER_KEY=` / `AGENTGUARD_PROXY_KEY=` ataması 0; GitHub/Vercel token 0. `api-key=` değerli tek eşleşme testteki sahte `PRIMARYSECRETKEY…` (tests/rpc-failover.test.ts); diğerleri yer tutucu (`x`, `…`). `x-cg-…-api-key` yalnız başlık adı (src/config.ts). UUID biçimli tek değer wrangler.toml'daki D1 database_id (gizli değil).
+- 64 baytlık base58 dizileri: 2 aday, ikisi de keypair değil (secret‖pubkey Ed25519 tutarlılığı yok) → public devnet işlem imzaları (README/ILERLEME'deki explorer linkleri). Public adresler (makbuz imzacısı, memo programı, mint'ler) bulgu değil.
+- Hiç izlenmiş yasaklı yol yok: `.env`, `.dev.vars`, `fixtures/`, `node_modules`, `.wrangler`, `.vercel` geçmişte de yok (yalnız boş `.env.example`). `.gitignore`'da `.vercel` var.
+- Kimlik: tüm commit'ler `devorun <…@users.noreply.github.com>`; geçmişte yerel yol / kişisel ad / e-posta yok.
+- Ekran görüntüleri (web/screenshots, 14 dosya): yalnız public site içeriği (kararlar, public devnet imzaları, imzacı adresi); anahtar, yerel yol, tarayıcı arayüzü yok.
+- Bilgi: docs'ta AgentScore adı geçiyor (taşınmadığı ve kaynaklarına dokunulmadığı notları); gizli bilgi değil.
+- Sonuç: TEMİZ.
+
 ## Sıradaki
-Prompt 8 — Kanıt istatistiği + README + screenshot'lar + son sızıntı kontrolü.
+Prompt 8 F (public repo + push) ve G (belgeler).
