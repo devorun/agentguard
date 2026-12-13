@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const { chromium } = await import("playwright");
 
-const SITE = process.argv[2] ?? "https://agentguard-web.devorun.workers.dev";
-const API = "https://agentguard-api.devorun.workers.dev";
+const SITE = process.argv[2] ?? "https://agentguard-gate.vercel.app";
+const API = `${SITE}/api`;
 const OUT = fileURLToPath(new URL("../screenshots/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
 

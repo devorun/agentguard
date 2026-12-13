@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createDevnetRpc, PUBLIC_DEVNET_RPC } from "../src/receipt/devnet.js";
 import { MEMO_PROGRAM_ADDRESS, parseMemo, RECEIPT_SIGNER_ADDRESS, RECEIPT_WORDING, recomputeHash } from "../src/receipt/receipt.js";
 
-const DEFAULT_API = "https://agentguard-api.devorun.workers.dev";
+const DEFAULT_API = "https://agentguard-gate.vercel.app/api";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);

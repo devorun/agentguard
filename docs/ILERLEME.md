@@ -39,7 +39,7 @@
 - [x] A wrangler + Worker tsconfig + TASARIM §10 (a929a6a)
 - [x] B src/worker.ts: GET /health, POST /check, doğrulama, CORS, atıf (73b6772)
 - [x] C önbellek (izolat belleği + Cache API, 60 s) + IP başına rate limit (5f241b8)
-- [x] D secret'lar stdin ile, deploy: https://agentguard-api.devorun.workers.dev (e7bc72d)
+- [x] D secret'lar stdin ile, deploy: Worker `agentguard-api` (workers.dev iç adresi: docs/DEVIR.md) (e7bc72d)
 - [x] E canlı doğrulama (44a64f6 kaynak durumları, 85a1515 PublicNode + 10 dk RPC önbelleği)
 - [x] F belgeler + README API bölümü
 
@@ -147,7 +147,7 @@
 - [x] G Belgeler
 
 ### Prompt 7 kararlar ve canlı sonuçlar (2026-12-13)
-- Canlı site: https://agentguard-web.devorun.workers.dev — Pages yerine ayrı Worker (yalnız statik varlık, Free). Neden: `agentguard.pages.dev` başkasına ait ve pages.dev kullanıcının ağında erişilemiyor (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı); kullanıcı kararı. Yayın `cd web && npm run deploy`.
+- Canlı site (Prompt 7): Worker `agentguard-web` (workers.dev; Prompt 8'de yerini https://agentguard-gate.vercel.app aldı) — Pages yerine ayrı Worker (yalnız statik varlık, Free). Neden: `agentguard.pages.dev` başkasına ait ve pages.dev kullanıcının ağında erişilemiyor (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı); kullanıcı kararı. Yayın `cd web && npm run deploy`.
 - Güvenlik başlıkları + CSP (`web/public/_headers`): script/style yalnız self (+ Bunny Fonts), connect-src yalnız API + public devnet RPC. `_headers` dışarı servis edilmiyor (SPA fallback). Playwright'ın satır içi stil enjeksiyonu CSP tarafından reddedildi (beklenen).
 - CORS: API `*`; panel origin'inden /check, /evidence/*, /health çalışıyor. Public devnet RPC (`api.devnet.solana.com`) tarayıcıdan çalışıyor (Origin'i yansıtıyor); explorer'a düşme yolu kodda var ama gerekmedi.
 - Canlı doğrulama (Playwright, `npm run shots`): SOL 250 $ → ALLOW; Mallory'nin son BLOCK'u 2sVX…pump canlı yeniden → BLOCK (5/19 kural); makbuz 12 → PASS (hash memo'da, imzacı repo sabiti); c1 → PASS; 1 → INCOMPLETE ("predates"). Konsol hatası yok (masaüstü + mobil), yatay taşma yok. Kontrast (WCAG): en düşük çift soluk metin / surface-2 = 5,08 (≥ 4,5).

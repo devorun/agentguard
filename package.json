@@ -16,7 +16,8 @@
     "receipt:key": "tsx scripts/receipt-key.ts",
     "receipt:airdrop": "tsx scripts/receipt-airdrop.ts",
     "verify": "tsx scripts/verify.ts",
-    "proxy:key": "tsx scripts/proxy-key.ts"
+    "proxy:key": "tsx scripts/proxy-key.ts",
+    "deploy:web": "vercel deploy --prod"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -2,7 +2,7 @@
 
 Goal of the scene: an AI trading agent (Claude Code) wants to buy a token, calls AgentGuard over MCP first, gets `BLOCK` and stops. AgentGuard never executes a trade; nothing in this demo signs or swaps anything.
 
-MCP endpoint: `https://agentguard-api.devorun.workers.dev/mcp` (stateless Streamable HTTP, no auth, read-only). Tools: `agentguard_check` (mint, amountUsd, sizes?) and `agentguard_evidence`.
+MCP endpoint: `https://agentguard-gate.vercel.app/mcp` (stateless Streamable HTTP, no auth, read-only). Tools: `agentguard_check` (mint, amountUsd, sizes?) and `agentguard_evidence`.
 Limit: 10 calls per minute per IP, shared with `POST /check` (approximate). Identical checks within 60 s come from cache.
 
 ## 1. Connect Claude Code
@@ -14,7 +14,7 @@ The repo ships a project-scoped `.mcp.json` (server `agentguard`, type `http`, n
    (Changed your mind? `claude mcp reset-project-choices` and restart `claude`.)
 3. Check: `/mcp` inside Claude Code lists `agentguard` as connected with 2 tools; or `claude mcp list` from the shell.
 
-Without the repo: `claude mcp add --transport http agentguard https://agentguard-api.devorun.workers.dev/mcp`
+Without the repo: `claude mcp add --transport http agentguard https://agentguard-gate.vercel.app/mcp`
 
 When Claude first calls a tool it asks for permission: allow `agentguard_check` / `agentguard_evidence` (read-only).
 
@@ -25,7 +25,7 @@ Decisions are made on live data, so pick the tokens shortly before you record an
 PowerShell, list the latest Mallory decisions with their triggered rules:
 
 ```powershell
-(Invoke-RestMethod "https://agentguard-api.devorun.workers.dev/evidence/recent?limit=30").decisions | ForEach-Object { "{0} {1} {2} {3}" -f $_.created_at, $_.mint, $_.decision, (($_.triggered_rules | ForEach-Object { "$($_.id)=$($_.result)" }) -join ",") }
+(Invoke-RestMethod "https://agentguard-gate.vercel.app/api/evidence/recent?limit=30").decisions | ForEach-Object { "{0} {1} {2} {3}" -f $_.created_at, $_.mint, $_.decision, (($_.triggered_rules | ForEach-Object { "$($_.id)=$($_.result)" }) -join ",") }
 ```
 
 - **BLOCK mint**: a recent row with `decision = BLOCK` and `sell_route=BLOCK` (no sell route: "can't sell") or `round_trip_loss=BLOCK` (loss > 10 %). Prefer the newest one; new pump.fun tokens change fast.
@@ -35,7 +35,7 @@ PowerShell, list the latest Mallory decisions with their triggered rules:
 Confirm each pick once with the REST API (same engine; 60 s cache, so the agent call right after is instant):
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri "https://agentguard-api.devorun.workers.dev/check" -ContentType "application/json" -Body '{"mint":"<MINT>","amountUsd":250}' | Select-Object decision
+Invoke-RestMethod -Method Post -Uri "https://agentguard-gate.vercel.app/api/check" -ContentType "application/json" -Body '{"mint":"<MINT>","amountUsd":250}' | Select-Object decision
 ```
 
 ## 3. Agent prompts (copy-paste)

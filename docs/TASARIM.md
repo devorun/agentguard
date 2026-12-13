@@ -205,7 +205,7 @@ Seçim ve gerekçe:
 - Hareket: yalnız ince geçişler (karar kartı yükselişi, ilerleme çubuğu); `prefers-reduced-motion` saygı görür.
 - Dil kuralları: "Token is safe" yok; ALLOW = "intent does not violate the policy with current data", asla "trade executed"; makbuz = "verifies report integrity, not market data truth". Veri gösteren her bölümde "Data by Coingecko API" → coingecko.com/en/api.
 - Görsel kontrol: Playwright 1.66 + Chromium, tarayıcılar `web/node_modules` içinde (`PLAYWRIGHT_BROWSERS_PATH=0`), AppData'ya yazılmaz.
-- Sapma (2026-12-13, kullanıcı kararı): panel Cloudflare Pages yerine ayrı bir `agentguard-web` Worker'ında, yalnız statik varlıklarla (Worker kodu yok, Free plan) yayınlanır: https://agentguard-web.devorun.workers.dev. Neden: `agentguard.pages.dev` başka bir hesaba ait ve pages.dev kullanıcının ağında erişilemiyor (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı); workers.dev erişilebilir. Yapılandırma `web/wrangler.toml`, güvenlik başlıkları + CSP `web/public/_headers`. Yayın: `cd web && npm run deploy`.
+- Sapma (2026-12-13, kullanıcı kararı): panel Cloudflare Pages yerine ayrı bir `agentguard-web` Worker'ında, yalnız statik varlıklarla (Worker kodu yok, Free plan) yayınlanır. Neden: `agentguard.pages.dev` başka bir hesaba ait ve pages.dev kullanıcının ağında erişilemiyor (yerel DNS çözmüyor, Cloudflare IP'sine bağlantı zaman aşımı); workers.dev erişilebilir. (Prompt 8'de yerini Vercel aldı, §12.1; `web/wrangler.toml` ve `web/public/_headers` kaldırıldı, başlıklar `vercel.json`'da.)
 - /evidence/recent satırları salt-okunur `id`, `memo_status`, `memo_signature` taşır (kullanıcı onayı, 2026-12-13): akıştaki makbuz linki ve "Verify" için. Ham veri eklenmez.
 
 ### 12.1 Public adres + proxy (Prompt 8, 2026-12-13)

@@ -2,7 +2,7 @@
   "mcpServers": {
     "agentguard": {
       "type": "http",
-      "url": "https://agentguard-api.devorun.workers.dev/mcp"
+      "url": "https://agentguard-gate.vercel.app/mcp"
     }
   }
 }
