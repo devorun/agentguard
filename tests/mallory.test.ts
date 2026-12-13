@@ -125,3 +125,21 @@ test("stored rules drop provider prices from price_deviation", () => {
     { id: "round_trip_loss", result: "BLOCK", value: 12.5 },
   ]);
 });
+
+test("/evidence/recent row: id + receipt status exposed, triggered rules without values, pre-receipt rows null", async () => {
+  const { toRecentDecision } = await import("../src/evidence/store.ts");
+  const rules = JSON.stringify([
+    { id: "sell_route", result: "BLOCK", value: { route: null } },
+    { id: "round_trip_loss", result: "ALLOW", value: 1.2 },
+  ]);
+  const base = { id: 12, created_at: "2026-12-13T12:06:23.626Z", mint: SOL, source: "new", decision: "BLOCK" as const, action: "aborted", rules_json: rules };
+  const row = toRecentDecision({ ...base, memo_status: "confirmed", memo_signature: "sig1" });
+  assert.equal(row.id, "12");
+  assert.equal(row.memo_status, "confirmed");
+  assert.equal(row.memo_signature, "sig1");
+  assert.deepEqual(row.triggered_rules, [{ id: "sell_route", result: "BLOCK" }]);
+  assert.ok(!JSON.stringify(row).includes("value"));
+  const old = toRecentDecision({ ...base, id: 1, memo_status: null, memo_signature: null, rules_json: "not json" });
+  assert.equal(old.memo_status, null);
+  assert.deepEqual(old.triggered_rules, []);
+});

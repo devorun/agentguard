@@ -129,35 +129,58 @@ export async function evidenceStats(db: D1Database): Promise<{ groups: GroupStat
 }
 
 export interface RecentDecision {
+  /** decision id: also the Decision Receipt id for GET /evidence/receipt/:id */
+  id: string;
   created_at: string;
   mint: string;
   source: string;
   decision: Verdict;
   action: string;
   triggered_rules: { id: string; result: Verdict }[];
+  /** null = decided before Decision Receipts existed (no receipt stored) */
+  memo_status: MemoStatus | null;
+  memo_signature: string | null;
+}
+
+export interface RecentRowDb {
+  id: number;
+  created_at: string;
+  mint: string;
+  source: string;
+  decision: Verdict;
+  action: string;
+  rules_json: string;
+  memo_status: MemoStatus | null;
+  memo_signature: string | null;
+}
+
+/** D1 row → /evidence/recent row: decision, triggered rule ids + results and receipt status only (no derived values, no provider data). */
+export function toRecentDecision(x: RecentRowDb): RecentDecision {
+  let rules: StoredRule[] = [];
+  try {
+    rules = JSON.parse(x.rules_json) as StoredRule[];
+  } catch {
+    rules = [];
+  }
+  return {
+    id: String(x.id),
+    created_at: x.created_at,
+    mint: x.mint,
+    source: x.source,
+    decision: x.decision,
+    action: x.action,
+    triggered_rules: rules.filter((ru) => ru.result !== "ALLOW").map((ru) => ({ id: ru.id, result: ru.result })),
+    memo_status: x.memo_status ?? null,
+    memo_signature: x.memo_signature ?? null,
+  };
 }
 
 export async function recentDecisions(db: D1Database, limit: number): Promise<RecentDecision[]> {
   const r = await db
-    .prepare(`SELECT created_at, mint, source, decision, action, rules_json FROM decisions ORDER BY created_at DESC, id DESC LIMIT ?`)
+    .prepare(`SELECT id, created_at, mint, source, decision, action, rules_json, memo_status, memo_signature FROM decisions ORDER BY created_at DESC, id DESC LIMIT ?`)
     .bind(limit)
-    .all<{ created_at: string; mint: string; source: string; decision: Verdict; action: string; rules_json: string }>();
-  return r.results.map((x) => {
-    let rules: StoredRule[] = [];
-    try {
-      rules = JSON.parse(x.rules_json) as StoredRule[];
-    } catch {
-      rules = [];
-    }
-    return {
-      created_at: x.created_at,
-      mint: x.mint,
-      source: x.source,
-      decision: x.decision,
-      action: x.action,
-      triggered_rules: rules.filter((ru) => ru.result !== "ALLOW").map((ru) => ({ id: ru.id, result: ru.result })),
-    };
-  });
+    .all<RecentRowDb>();
+  return r.results.map(toRecentDecision);
 }
 
 // ---- Decision Receipts (Prompt 6) ----
