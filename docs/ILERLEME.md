@@ -157,6 +157,7 @@
 - Ortak kod: panel `src/engine/canonical.ts`, `src/receipt/receipt.ts`, `src/receipt/devnet.ts`, `src/mcp/format.ts` modüllerini doğrudan import ediyor (kopya yok); kural tablosunda gözlenen değer `derivedObserved` ile (CoinGecko fiyatı/reserve gösterilmez).
 - UX: BLOCK/MANUAL_CONFIRM kartında geçen kurallar "Show the N passing rules" düğmesinin arkasında; ALLOW'da tümü açık. Mobilde tablolar etiketli kartlara dönüşüyor. Akış son 12 karar, 60 sn'de bir yenileniyor.
 - frontend-design skill'i bu ortamda yok; tasarım TASARIM §12'ye göre elle yapıldı.
+- İlk gerçek zamanlanmış :00 çalışması (makbuzlu), 13:00 UTC (wrangler tail): cron `0,30 * * * *` outcome ok, CPU 44 ms, wall 39,9 s, dış istek 36 (Jupiter 10 + CoinGecko 17 + RPC 5 + devnet 4), 5 karar #16–20 (MANUAL_CONFIRM 3, BLOCK 2), tek memo; 13:01:30'da 5'i de `confirmed`. 1102 yok; tail'deki 48 olayın hepsi ok. CPU Free planın 10 ms sınırının üstünde ama çağrı kesilmedi (Prompt 6'daki risk notu geçerli). `npm run verify -- 18` → PASS.
 
 ## Sıradaki
 Prompt 8 — Kanıt istatistiği + README + screenshot'lar + son sızıntı kontrolü.
