@@ -10,8 +10,8 @@ import { gatherEvidence } from "./evidence/gather.js";
 import type { Sourced } from "./lib/sourced.js";
 import { createSolanaRpc } from "./data/solana-rpc.js";
 import { allowRequest, cacheGet, cacheKeyUrl, cachedMintAccount, cachePut, coalesce, RATE_LIMIT } from "./guard.js";
-import { d1Store } from "./evidence/store.js";
-import { phaseFor } from "./mallory/logic.js";
+import { d1Store, evidenceStats, recentDecisions } from "./evidence/store.js";
+import { ACTION_TEXT, COLLAPSE, HORIZONS_H, MALLORY_AMOUNT_USD, phaseFor, type Action } from "./mallory/logic.js";
 import { runMallory, type RunReport } from "./mallory/run.js";
 
 const policy = policyJson as Policy;
@@ -19,9 +19,9 @@ const SIZES_USD = [100, 1000, 10000];
 const MAX_BODY_BYTES = 2048;
 const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-// Wording and links from https://brand.coingecko.com/resources/attribution-guide
+// Wording: CoinGecko Builder Kit ("Data by Coingecko API"); links per https://brand.coingecko.com/resources/attribution-guide
 export const ATTRIBUTION = {
-  coingecko: { text: "Powered by Coingecko API", url: "https://www.coingecko.com/en/api/" },
+  coingecko: { text: "Data by Coingecko API", url: "https://www.coingecko.com/en/api/" },
   onchain: { text: "On-chain data provided by GeckoTerminal", url: "https://www.geckoterminal.com" },
   guide: "https://brand.coingecko.com/resources/attribution-guide",
 } as const;
@@ -209,6 +209,39 @@ export async function runScheduled(phase: "decisions" | "followups", env: Env): 
   });
 }
 
+const ENDPOINTS = ["GET /health", "POST /check", "GET /evidence/stats", "GET /evidence/recent?limit=20"];
+
+const EVIDENCE_METHOD = {
+  agent: "Mallory (test agent, no trades executed)",
+  schedule: "cron 0,30 * * * * UTC: :00 = 5 new decisions (3 new_pools, 2 trending_pools), :30 = due follow-ups",
+  intent: `USDC -> token buy, ${MALLORY_AMOUNT_USD} USD`,
+  followup_hours: HORIZONS_H,
+  collapsed: `liquidity dropped >= ${COLLAPSE.reserveDropPct}% vs decision time OR no sell route OR round-trip loss > ${COLLAPSE.rtLossPct}%`,
+  collapse_rate: "collapsed / measurable; unavailable follow-ups are not counted as collapsed",
+  note: "Compare groups side by side; no single-group claims. Decisions are not safety ratings.",
+} as const;
+
+/** GET /evidence/stats and /evidence/recent: aggregates and decisions only, never provider payloads. */
+async function handleEvidence(pathname: string, params: URLSearchParams, env: Env): Promise<Response> {
+  try {
+    if (pathname === "/evidence/stats") {
+      const stats = await evidenceStats(env.EVIDENCE_DB);
+      return json({ ...stats, method: EVIDENCE_METHOD, attribution: ATTRIBUTION });
+    }
+    const raw = params.get("limit");
+    const n = raw === null ? 20 : Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > 100) return json({ error: "limit must be an integer between 1 and 100" }, 400);
+    const rows = await recentDecisions(env.EVIDENCE_DB, n);
+    return json({
+      decisions: rows.map((r) => ({ ...r, action_text: ACTION_TEXT[r.action as Action] ?? r.action })),
+      method: EVIDENCE_METHOD,
+      attribution: ATTRIBUTION,
+    });
+  } catch (e) {
+    return json({ error: "evidence store unavailable", detail: e instanceof Error ? e.name : "Error" }, 503);
+  }
+}
+
 export default {
   async scheduled(controller, env): Promise<void> {
     await runScheduled(phaseFor(controller.scheduledTime), env);
@@ -225,6 +258,10 @@ export default {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 405, { allow: "POST" });
       return handleCheck(request, env);
     }
-    return json({ error: "not found", endpoints: ["GET /health", "POST /check"] }, 404);
+    if (pathname === "/evidence/stats" || pathname === "/evidence/recent") {
+      if (request.method !== "GET") return json({ error: "method not allowed" }, 405, { allow: "GET" });
+      return handleEvidence(pathname, new URL(request.url).searchParams, env);
+    }
+    return json({ error: "not found", endpoints: ENDPOINTS }, 404);
   },
 } satisfies ExportedHandler<Env>;

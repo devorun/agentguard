@@ -74,3 +74,13 @@ test("cache key covers mint, amountUsd and sizes", async () => {
   assert.notEqual(a, cacheKeyUrl("https://x", { mint: SOL, amountUsd: 999, sizes: false }));
   assert.equal(a, cacheKeyUrl("https://x", { mint: SOL, amountUsd: 1000.0, sizes: false }));
 });
+
+test("/evidence/recent rejects a bad limit; evidence endpoints are GET only", async () => {
+  for (const q of ["0", "101", "abc", "2.5"]) assert.equal((await call(`/evidence/recent?limit=${q}`)).status, 400, q);
+  assert.equal((await call("/evidence/stats", { method: "POST" })).status, 405);
+});
+
+test("attribution uses the Builder Kit wording", async () => {
+  const { ATTRIBUTION } = await import("../src/worker.ts");
+  assert.equal(ATTRIBUTION.coingecko.text, "Data by Coingecko API");
+});

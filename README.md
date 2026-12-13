@@ -32,7 +32,7 @@ Response (abridged):
   "sources": [{ "role": "price", "provider": "coingecko", "endpoint": "/simple/price", "status": "ok", "reference": "aggregated" }],
   "sizeTable": [{ "amountUsd": 100, "lossPct": 0.02 }],
   "network": { "reads": "solana-mainnet" },
-  "attribution": { "coingecko": { "text": "Powered by Coingecko API", "url": "https://www.coingecko.com/en/api/" } }
+  "attribution": { "coingecko": { "text": "Data by Coingecko API", "url": "https://www.coingecko.com/en/api/" } }
 }
 ```
 
@@ -43,4 +43,4 @@ Response (abridged):
 - Price deviation uses CoinGecko's aggregated price when the token has a CoinGecko coin id (`reference: aggregated`); unlisted tokens fall back to the onchain token price (`reference: onchain_fallback`, observed time unknown).
 - Cache: identical `mint + amountUsd + sizes` within 60 s is served from cache; header `x-agentguard-cache: HIT|MISS`.
 
-Data: [Powered by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) · quotes by Jupiter · mint accounts via Solana mainnet RPC.
+Data: [Data by Coingecko API](https://www.coingecko.com/en/api/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com) · quotes by Jupiter · mint accounts via Solana mainnet RPC.
