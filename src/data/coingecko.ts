@@ -165,6 +165,22 @@ export function createCoinGecko(cfg: AgentGuardConfig) {
       return sourcedOk(data.map(pool), r.ref, r.fetchedAt, { http: r.meta });
     },
 
+    /** Trending pools on Solana (verified live 2026-12-13: 20 per page). */
+    async trendingPools(page = 1): Promise<Sourced<PoolSummary[]>> {
+      const r = await get(`/onchain/networks/${CG_NETWORK}/trending_pools?page=${page}`);
+      const data = r.body?.data;
+      if (!Array.isArray(data)) return sourcedMissing("unavailable", r.ref, r.fetchedAt, { http: r.meta });
+      return sourcedOk(data.map(pool), r.ref, r.fetchedAt, { http: r.meta });
+    },
+
+    /** Several pools in one request (up to 30 addresses); unknown addresses are simply absent (verified live). */
+    async poolsMulti(addresses: string[]): Promise<Sourced<PoolSummary[]>> {
+      const r = await get(`/onchain/networks/${CG_NETWORK}/pools/multi/${addresses.map(encodeURIComponent).join(",")}`);
+      const data = r.body?.data;
+      if (!Array.isArray(data)) return sourcedMissing("unavailable", { ...r.ref, endpoint: `/onchain/networks/${CG_NETWORK}/pools/multi` }, r.fetchedAt, { http: r.meta });
+      return sourcedOk(data.map(pool), { ...r.ref, endpoint: `/onchain/networks/${CG_NETWORK}/pools/multi` }, r.fetchedAt, { http: r.meta });
+    },
+
     /** Candles newest-first, as CoinGecko returns them. */
     async poolOhlcv(poolAddress: string, timeframe: "day" | "hour" | "minute" = "day", limit?: number): Promise<Sourced<Candle[]>> {
       const q = limit ? `?limit=${limit}` : "";

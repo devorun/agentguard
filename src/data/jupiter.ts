@@ -56,7 +56,7 @@ export function createJupiter(cfg: AgentGuardConfig) {
         });
       }
       const qs = new URLSearchParams({ inputMint, outputMint, amount: String(amount) });
-      const r = await httpJson<Obj>({ provider: "jupiter", url: `${baseUrl}${endpoint}?${qs}`, headers: { "x-api-key": apiKey } });
+      const r = await httpJson<Obj>({ provider: "jupiter", url: `${baseUrl}${endpoint}?${qs}`, headers: { "x-api-key": apiKey }, ...(cfg.jupiter.minIntervalMs ? { minIntervalMs: cfg.jupiter.minIntervalMs } : {}) });
       const fetchedAt = nowIso();
       const b = r.body;
       if (!r.ok || !b || typeof b.outAmount !== "string" || b.outAmount === "") {

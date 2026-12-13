@@ -22,6 +22,7 @@
   ],
   "exclude": [
     "src/worker.ts",
-    "src/guard.ts"
+    "src/guard.ts",
+    "src/evidence/store.ts"
   ]
 }

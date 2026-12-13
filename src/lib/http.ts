@@ -20,10 +20,10 @@ const queues = new Map<Provider, Promise<void>>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Serializes request starts per provider and enforces MIN_INTERVAL_MS between them. */
-async function acquireSlot(provider: Provider): Promise<void> {
+async function acquireSlot(provider: Provider, intervalMs = MIN_INTERVAL_MS[provider]): Promise<void> {
   const prev = queues.get(provider) ?? Promise.resolve();
   const mine = prev.then(async () => {
-    const wait = (lastStart.get(provider) ?? 0) + MIN_INTERVAL_MS[provider] - Date.now();
+    const wait = (lastStart.get(provider) ?? 0) + Math.max(intervalMs, MIN_INTERVAL_MS[provider]) - Date.now();
     if (wait > 0) await sleep(wait);
     lastStart.set(provider, Date.now());
   });
@@ -56,6 +56,8 @@ export interface HttpRequest {
   timeoutMs?: number;
   /** retry once on HTTP 429 (default true); off when the caller has its own failover */
   retry429?: boolean;
+  /** slower spacing for this request (never faster than MIN_INTERVAL_MS), e.g. the Mallory cron's Jupiter share */
+  minIntervalMs?: number;
 }
 
 export interface HttpResult<T = unknown> {
@@ -67,7 +69,7 @@ export interface HttpResult<T = unknown> {
 }
 
 async function once(req: HttpRequest): Promise<{ res: Response | null; error?: string }> {
-  await acquireSlot(req.provider);
+  await acquireSlot(req.provider, req.minIntervalMs);
   requestCounter[req.provider]++;
   try {
     const init: RequestInit = {

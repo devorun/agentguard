@@ -13,6 +13,8 @@ export interface AgentGuardConfig {
   jupiter: {
     apiKey: string | null;
     baseUrl: string;
+    /** optional slower request spacing (Mallory cron: 4000 ms = half the free plan quota) */
+    minIntervalMs?: number;
   };
   solana: {
     /** primary RPC; may embed a provider key (Worker secret / .env), never logged or returned */

@@ -20,3 +20,15 @@ namespace_id = "48211"
 # (api.mainnet-beta.solana.com returns 403 to Workers.)
 [vars]
 SOLANA_RPC_FALLBACK_URL = "https://solana-rpc.publicnode.com"
+
+# Mallory loop (Prompt 4): one cron expression (1 of the account's 5 Free cron slots).
+# :00 = new decisions, :30 = due follow-ups (Free: 50 external subrequests per invocation).
+[triggers]
+crons = ["0,30 * * * *"]
+
+# Evidence log. No raw provider responses are stored.
+[[d1_databases]]
+binding = "EVIDENCE_DB"
+database_name = "agentguard-evidence"
+database_id = "31aa75da-9235-4857-8228-bcca4a431249"
+migrations_dir = "migrations"
