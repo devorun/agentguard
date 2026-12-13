@@ -3,11 +3,12 @@ import { CheckPanel } from "./components/CheckPanel";
 import { EvidenceStats } from "./components/EvidenceStats";
 import { Hero } from "./components/Hero";
 import { MalloryFeed } from "./components/MalloryFeed";
+import { VerifyPanel } from "./components/VerifyPanel";
 
 export function App() {
-  const [, setVerifyId] = useState<string | null>(null);
+  const [verifyReq, setVerifyReq] = useState<{ id: string; n: number } | null>(null);
   const verify = (id: string) => {
-    setVerifyId(id);
+    setVerifyReq((p) => ({ id, n: (p?.n ?? 0) + 1 }));
     document.getElementById("verify")?.scrollIntoView();
   };
   return (
@@ -32,6 +33,7 @@ export function App() {
         <CheckPanel onVerify={verify} />
         <MalloryFeed onVerify={verify} />
         <EvidenceStats />
+        <VerifyPanel requestId={verifyReq} />
       </main>
     </>
   );
