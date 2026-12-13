@@ -146,3 +146,27 @@ Kararlar:
 - Jupiter ücretsiz planı (2 s'de 1 istek) izolat içinde sıraya konur; farklı izolatlar aynı anda Jupiter'e gidebilir → 429/timeout olursa karar zaten MANUAL_CONFIRM (rota yok sayılmaz).
 - Anahtarlar Worker secret'ı olarak stdin ile yüklenir; wrangler.toml'da sır yok. `.wrangler/` git'te ignore.
 - API ham CoinGecko cevabı döndürmez: karar, kural sonuçları, gerekçe için türetilmiş değerler (kayıp %, oran %, sapma %, yaş), kaynak başına durum (`sources`: status, HTTP kodu, süre; içerik yok) ve atıf alanı.
+
+## 11. MCP (Prompt 5)
+Belgelerden doğrulandı (2026-12-13):
+
+| Konu | Doğrulanan | Kaynak |
+|---|---|---|
+| Güncel MCP sürümü | `2026-07-28` ("The current protocol version is 2026-07-28"); adı verilmiş daha yeni taslak yok | https://modelcontextprotocol.io/specification/versioning |
+| Streamable HTTP | Tek endpoint, POST zorunlu; 2026-07-28'de protokol oturumu ve GET stream kaldırıldı (stateless); POST cevabı `application/json` ya da `text/event-stream` (istemci ikisini de desteklemek zorunda); bildirim → 202; eski revizyon GET/DELETE → 405; `MCP-Protocol-Version` başlığı her POST'ta | https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http |
+| Origin | "Servers MUST validate the Origin header"; geçersiz Origin → 403 | aynı sayfa |
+| Resmî TS SDK | v2 = `@modelcontextprotocol/server` (v1 `@modelcontextprotocol/sdk` sadece bakım dalı); `createMcpHandler(factory)` web-standart `fetch(Request) → Response`, "the handler holds nothing between requests"; Workers'ta doğrudan mount edilir | https://github.com/modelcontextprotocol/typescript-sdk , docs/serving/http.md |
+| Cloudflare önerisi | `agents/mcp/server` içindeki `createMcpHandler` (aynı SDK v2 üzerine sarmalayıcı); "stateless ... so the server needs no Durable Object or session" | https://developers.cloudflare.com/agents/guides/remote-mcp-server/ , https://developers.cloudflare.com/agents/api-reference/mcp-handler-api/ |
+| Claude Code | `claude mcp add --transport http <name> <url>`; proje kapsamı `.mcp.json` → `{"mcpServers":{"<name>":{"type":"http","url":"..."}}}`; proje sunucuları kullanılmadan önce etkileşimli onay ister (`claude mcp reset-project-choices` ile sıfırlanır) | https://code.claude.com/docs/en/mcp |
+
+Seçim ve gerekçe:
+- Paket: yalnız resmî SDK `@modelcontextprotocol/server@2.5.0` (exact). Bağımlılıkları: `@modelcontextprotocol/core`, `zod`, `@opentelemetry/api` (SDK'nın kendi bağımlılıkları; kodumuz zod'u doğrudan import etmez). Cloudflare'in `agents` paketi KULLANILMAZ: aynı SDK handler'ını sarar, ama yanında Durable Object/WebSocket odaklı çok sayıda bağımlılık getirir; stateless sunucu için gereksiz.
+- Uç nokta: `/mcp`, SDK'nın `createMcpHandler`'ı ile. Modern (2026-07-28) trafik + varsayılan `legacy: "stateless"` (2025 revizyonlu istemciler `initialize` ile bağlanabilsin diye; her istek taze sunucu, oturum kimliği üretilmez, GET/DELETE → 405). `responseMode: "json"` (SSE yok; ara bildirim üretmiyoruz). Durable Object, KV, oturum deposu YOK.
+- Her istekte factory taze `McpServer` kurar; IP ve env factory'ye kapanışla verilir.
+- Origin: başlık varsa ve Worker'ın kendi origin'i değilse 403 (spec MUST). Origin göndermeyen istemciler (Claude Code, CLI) etkilenmez. Kimlik doğrulama yok (public, salt-okunur karar; kota korumasıyla).
+- Araçlar: `agentguard_check` (mint, amountUsd, sizes) ve `agentguard_evidence` (girdi yok). Girdi şeması JSON Schema (`fromJsonSchema`), doğrulayıcı /check'in `validateCheck`'i (tek doğrulama kaynağı).
+- Aynı motor + aynı önbellek: `agentguard_check` /check'in önbellek yolunu (izolat belleği + Cache API + coalesce, 60 s, aynı anahtar) kullanır.
+- Aynı rate limit: her `tools/call` (iki araç da) `CHECK_LIMITER` binding'inden `check:<ip>` anahtarıyla bir hak harcar → /check ile MCP birlikte IP başına 10/dk (yaklaşık). `initialize` / `tools/list` sayılmaz. Limitte araç sonucu `isError: true` + "Retry after 60 seconds" metni (+ `retryAfterSeconds` alanı); LLM bunu okuyup bekleyebilir.
+- Hatalar MCP standardında: protokol hataları JSON-RPC hata kodlarıyla (SDK), araç yürütme hataları (geçersiz girdi, rate limit, kanıt toplama hatası) `isError: true` araç sonucu olarak.
+- Çıktı: okunur metin + `structuredContent` (karar, talimat satırı, tetiklenen kurallar ve gerekçeleri, gözlenen değer/limit, veri yaşları, referans fiyat türü, ağ bilgisi, atıf). Talimat satırı: BLOCK → "Do not proceed.", MANUAL_CONFIRM → "Ask the human before proceeding.", ALLOW → "May proceed; no trade was executed by AgentGuard." Ham sağlayıcı alanı yok; her cevapta "Data by Coingecko API".
+- Free plan: MCP isteği de bir Worker isteği (100k/gün, 10 ms CPU); bir `agentguard_check` ≈ /check kadar subrequest. Canlıda 1102 (CPU) görülürse raporlanır.
