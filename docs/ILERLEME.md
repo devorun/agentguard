@@ -164,9 +164,9 @@
 - [x] B Public adresler (2796102)
 - [x] C README + LICENSE + env.example (a6a7bdb)
 - [x] D Gönderim metinleri docs/SUBMISSION.md (13a7e94)
-- [x] E Güvenlik denetimi (bu commit)
-- [ ] F Public repo + push
-- [ ] G Belgeler + rapor
+- [x] E Güvenlik denetimi (9cc95c6)
+- [x] F Public repo https://github.com/devorun/agentguard + push, GitHub linkleri (5629178)
+- [x] G Belgeler
 
 ### Prompt 8 E — güvenlik denetimi (2026-12-13, push öncesi)
 - Kapsam: `git log -p --all` (56 commit, tek dal), commit mesajları dahil; tarama script'i repo dışında (değer yazdırmaz).
@@ -179,5 +179,25 @@
 - Bilgi: docs'ta AgentScore adı geçiyor (taşınmadığı ve kaynaklarına dokunulmadığı notları); gizli bilgi değil.
 - Sonuç: TEMİZ.
 
+### Prompt 8 kararlar ve canlı sonuçlar (2026-12-13)
+- `agentguard.vercel.app` alınmış (HTTP 402 `DEPLOYMENT_DISABLED`); kullanıcı 3 alternatiften `agentguard-gate`'i seçti. Public: site https://agentguard-gate.vercel.app, API https://agentguard-gate.vercel.app/api/*, MCP https://agentguard-gate.vercel.app/mcp, repo https://github.com/devorun/agentguard (public, MIT, main, konular solana / ai-agents / mcp / coingecko / cloudflare-workers / risk-management).
+- Vercel Hobby, proje `agentguard-gate` (repo kökü; `vercel.json` + `api/proxy.ts` + `.vercelignore` izin listesi). Yerel `vercel build` Windows'ta symlink EPERM → build Vercel'de (`npm run deploy:web` = `vercel deploy --prod`). Vercel CLI 69.1.0 repo'ya eklenmedi (scratchpad'e kuruldu; `vercel login` Terminal panelinde, kullanıcı tarayıcıda onayladı).
+- Vercel ortam değişkenleri: `AGENTGUARD_API_ORIGIN` (Config, Worker adresi; kodda yok), `AGENTGUARD_PROXY_KEY` (Secret). Worker secret'ı `AGENTGUARD_PROXY_KEY` (`npm run proxy:key`, bellekte üretildi, stdin ile iki tarafa; yazdırılmadı, diske yazılmadı). Worker secret listesi: 7.
+- Worker yeni sürüm `7e05317b` (+ secret sonrası sürüm): `[vars] PUBLIC_API_BASE`; makbuz `url` alanı public adresle (doğrulandı: `/api/evidence/receipt/c1` → `https://agentguard-gate.vercel.app/api/evidence/receipt/c1`).
+- Proxy doğrulaması (canlı): site 200 + CSP/X-Frame başlıkları; `/api/health` 200; `/api/check` SOL 250 $ → ALLOW (cache başlıkları geçiyor); `/api/evidence/recent?limit=3` 3 satır (query korunuyor); `/api/evidence/stats` 200; bilinmeyen yol 404; `/_headers` 404; og.png 200.
+- `npm run smoke:mcp` (varsayılan artık public site) → ALL PASS: initialize 200 (2025-11-25), tools/list 2 araç, SOL ALLOW, FR9H…K8A7 BLOCK, evidence, ham alan yok, GET 405.
+- MCP Origin: `https://agentguard-gate.vercel.app` → 200, `https://evil.example` → 403.
+- İstek sınırı: proxy üzerinden, her istekte farklı sahte `X-Forwarded-For` / `X-Real-IP` / `X-AgentGuard-Client-IP` ile 15 istek → 12.'de 429 (sahte başlıklar dikkate alınmadı; kova istemci IP'si); hemen ardından MCP `tools/call` → `isError` "Retry after 60 seconds" (ortak kova). Worker'a doğrudan, her istekte farklı sahte `X-AgentGuard-Client-IP` + yanlış anahtarla 25 istek → 15.'de 429 (anahtarsız IP'ye güvenilmedi). Sınır yaklaşık ve lokasyon başına (Vercel fra1 çıkışı ile doğrudan istekler farklı Cloudflare lokasyonunda sayılıyor). Farklı istemci IP'leriyle ayrı kova testi yapılamadı (IPv6 yok); mantık birim testte (tests/proxy-trust.test.ts).
+- Yerel `wrangler dev`'in anahtarları `.env`'den okuduğu doğrulandı ("Using secrets defined in .env"; SOL → ALLOW, 6 kaynak 200) → README'de yazıldı.
+- Ekran görüntüleri public siteden yeniden alındı (`npm run shots`: konsol hatası yok, düşük kontrast yok; SOL ALLOW, Mallory BLOCK, makbuz 12 PASS).
+- Testler 79/79, iki typecheck temiz, web build, check:env PASS.
+- `agentguard-web` Worker'ı (eski panel, workers.dev) silinmedi, eski build'le çalışıyor; repo'dan `web/wrangler.toml` ve `web/public/_headers` kaldırıldı.
+
+### Prompt 8 tasarımdan sapmalar
+- Adres `agentguard.vercel.app` yerine `agentguard-gate.vercel.app` (kullanıcı kararı).
+- Proxy `/api` önekini atar (`/api/health` → Worker `/health`); ayrıca `/api/mcp` de `/mcp`'ye gider.
+- Varsayılan dal `master` → `main` olarak yeniden adlandırıldı (push öncesi).
+- README kanıt tablosunda rakamlar yer tutucu ("updated before submission").
+
 ## Sıradaki
-Prompt 8 F (public repo + push) ve G (belgeler).
+Prompt 9 — video; yarın kanıt rakamları güncellenecek (README Evidence tablosu, docs/SUBMISSION.md X paylaşımı 3).
