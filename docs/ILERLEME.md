@@ -202,19 +202,33 @@
 ## Prompt 9 — Dürüst kanıt ayrımı + eski Worker'ın silinmesi + demo videosu
 - [x] A /evidence/stats sıkı görünümler (`liquidity_only`, `excl_no_route_at_decision`, `by_source`, her oranda n), panel "Stricter views", README + X taslağı 3, testler 85/85, API + site deploy (97918e9)
 - [x] B `agentguard-web` Worker'ı silindi; adres 404 / error 1042 (c905158)
-- [x] C demo/VIDEO_SCRIPT.md + Kokoro ses örneği (demo/out/voice-sample.wav, repoya girmez) — DUR: kullanıcı onayı bekleniyor
+- [x] C demo/VIDEO_SCRIPT.md + Kokoro ses örneği (demo/out/voice-sample.wav, repoya girmez); kullanıcı onayladı, ses `am_michael` (250d872, 5426ee3)
 - [x] D Görüntü kaydı (`demo/out/`, repoya girmez): site 5 sahne (`site/{hero,check,evidence,verify,agents}.webm` + `site/markers.json`), terminal `term/claude.webm` (gerçek Claude Code oturumu, 1. denemede: BLOCK → ajan durdu, SOL → ALLOW, işlem yok) ve `term/verify.webm` (`npm run verify -- 125` PASS) + `term/markers.json`; seslendirme `voice/scene1..7.wav` + `voice/scenes.json` (am_michael, hız 1,1, toplam 165,6 sn)
-- [ ] E Kurgu + seslendirme + alt yazı — yeni alt oturumda (bağlam yarıyı geçti). Yapılacak: ffmpeg ile her sahnenin görüntüsünü markers'a göre kes (gerekirse tpad ile son kareyi uzat), seslendirmeyi sahne başına hizala, başlık/kapanış kartı (logo.svg + site renkleri, Playwright ile PNG), SRT (`voice/scenes.json` cue'ları + sahne başlangıç ofsetleri), alt yazıyı göm, `demo/out/agentguard-demo.mp4` (1080p H.264 + AAC), `.srt`, `thumbnail.png`; süre < 3:00 (hesap ≈ 2:53); birkaç karede secret / workers.dev / gerçek ad kontrolü. Script'ler `demo/video/` altında commitlenir.
-- [ ] F Belgeler + push
+- [x] E Kurgu + seslendirme + alt yazı: `demo/video/cards.mjs` (açılış/kapanış kartı, etiketler, thumbnail; Playwright) + `demo/video/edit.mjs` (ffmpeg) + `demo/video/README.md` → `demo/out/agentguard-demo.mp4` (1920x1080, H.264 High 25 fps + AAC 48 kHz stereo, 2:51,9, -16 LUFS), `agentguard-demo.srt` (36 cue), `thumbnail.png` (1280x720); repoya girmez
+- [x] F Belgeler + typecheck/test/build/check:env + canlı `/api/evidence/stats` kontrolü + push
 
 ### Prompt 9 notlar (2026-12-14)
 - Kanıt (14:00 UTC, 122 karar): ana görünüm eski SQL sonucu ile birebir aynı (anlam korundu). Hesap artık saf `src/evidence/stats.ts`.
-- TTS: Kokoro-82M (Apache-2.0) + `kokoro` 0.9.4 paketi (Apache-2.0), misaki G2P; repo dışında `C:/Users/<kullanıcı>/agentguard-tools/` (venv 1,2 GB CPU torch, model önbelleği `hf/` 314 MB). Ses: `af_heart` (alternatif örnek `am_michael`). Script `demo/video/tts.py` (anlatım metnini VIDEO_SCRIPT.md'den okur).
+- TTS: Kokoro-82M (Apache-2.0) + `kokoro` 0.9.4 paketi (Apache-2.0), misaki G2P; repo dışında `C:/Users/<kullanıcı>/agentguard-tools/` (venv 1,2 GB CPU torch, model önbelleği `hf/` 314 MB). Ses: `am_michael` (kullanıcı seçimi; ilk örnek `af_heart` idi), hız 1,1. Script `demo/video/tts.py` (anlatım metnini VIDEO_SCRIPT.md'den okur).
 - D yöntemi: site = `node demo/video/record-site.mjs <mint> <receiptId> [sahne]` (Playwright recordVideo 1920x1080, VP9 ~3 Mbps). Terminal = `term-capture.mjs` gerçek komutu çalıştırıp çıktıyı zamanlarıyla kaydeder, `term-render.mjs` xterm.js'te (araç klasöründe, 2,6 MB) gerçek zamanlamayla oynatıp kaydeder; 2,5 sn'den uzun bekleme boşlukları 2,5 sn'ye kısaltılır. Claude: `claude -p` headless + stream-json → `demo/video/agent-view.mjs` (araç çağrısı, araç sonucu ve ajan metni aynen; init olayı/yollar yazılmaz). Ekranda komut `claude ...` olarak görünür (gerçek exe yolu kullanıcı adını içerdiği için).
 - Kayıt anı kanıtı (15:16 UTC, `demo/out/stats-at-recording.json`): new BLOCK 6 h %68,85 (42/61); ALLOW 10 kararın hepsi trending; trending 6 h ALLOW %0 n=9, MC %0 n=16, BLOCK %0 n=6.
 - Claude Code: masaüstü uygulamasının oturumu dışarıdan çalışan `claude.exe`'ye geçmiyor; kullanıcı `claude auth login` ile ayrıca giriş yaptı (Terminal paneli, 2026-12-14). Çalıştırma ortamında host'un CLAUDE*/ANTHROPIC_BASE_URL değişkenleri temizlenir. Bayraklar: `--mcp-config .mcp.json --strict-mcp-config --tools '' --allowedTools mcp__agentguard__agentguard_check --setting-sources project --disable-slash-commands --no-session-persistence --model sonnet`. Kullanılan: 1 deneme (2 kısa prompt, 8,6 s + 10,2 s).
 - Seçilen token: 97dV78gvYxDv5AHCUYcTwJrXuJLyKFU6gFCAUARqpump (Mallory #125, canlı yeniden kontrol BLOCK, sell_route BLOCK); makbuz 125 verify PASS.
 - ffmpeg zaten kurulu (Downloads/ffmpeg/bin, PATH'te). Claude Code CLI masaüstü uygulamasının içinde (`claude-code/2.1.345/.../claude.exe`), PATH'te yok.
 
+### Prompt 9 E notları (2026-12-14)
+- Sahneler (video zamanı): 1 açılış kartı → hero 0:00–0:19,5 · 2 canlı check, BLOCK 0:19,5–0:45,2 · 3 gerçek Claude Code oturumu (BLOCK → durdu, SOL → ALLOW) 0:45,2–1:15,1 · 4 kural tablosu → kaynaklar + "Data by Coingecko API" 1:15,1–1:39,2 · 5 Mallory → Evidence → Stricter views 1:39,2–2:11,3 · 6 tarayıcıda Verify PASS + `npm run verify -- 125` PASS 2:11,3–2:34,8 · 7 For agents → kapanış kartı 2:34,8–2:51,9.
+- Her sahne = anlatım süresi (+ sahne 1'de 0,8 s giriş, diğerlerinde 0,15 s; sonda 0,3 s; kapanış kartı 2,5 s); sahne uzunlukları tam kareye yuvarlanır (concat'ta kayma yok). Görüntü kısa kalırsa son gerçek kare tutulur (tpad): sahne 3 1,9 s, sahne 4 4,6 s, sahne 6 3,8 s. Sahne 3'te iki prompt'un yazma kısmının başı ve bekleme kesildi.
+- Görüntü 1706x960'a küçültülüp üste yerleşir; alt yazılar altta site renginde (#17120e) 120 px şeritte (Segoe UI Semibold, libass). İlk denemede alt yazı kutusu sitedeki "Data by Coingecko API" ve by-source satırını kapatıyordu; şerit bunu çözdü. Etiketler (sağ üst, küçük): "Live site · agentguard-gate.vercel.app", "Real Claude Code session · MCP", "Mainnet read · devnet receipt".
+- Kontrol: 30+ kare (8'lik paftalar) gözle incelendi; cast dosyaları + SRT'de workers.dev / gerçek ad / yerel yol / .env / anahtar araması temiz. Müzik yok.
+- Kanıt (canlı, 2026-12-14 ~16:05 UTC, 128 karar): ana BLOCK 6 h %62,9 (44/70), MC %33,3 (8/24), ALLOW %0 (0/9); liquidity_only BLOCK 6 h %41,4 (29/70); excl_no_route_at_decision (26 karar hariç) BLOCK 6 h %48,0 (24/50); by_source new BLOCK 6 h %68,8 (44/64), MC %100 (8/8), ALLOW yok; trending ALLOW %0 (0/9), MC %0 (0/16), BLOCK %0 (0/6). Video kayıt anı rakamlarını (15:16 UTC: new BLOCK 42/61) söyler.
+
+### Prompt 9 tasarımdan sapmalar
+- Terminal sahneleri ekran kaydı değil: gerçek komutun gerçek çıktısı zamanlarıyla yakalanıp xterm.js'te gerçek zamanlamayla oynatıldı; 2,5 s'den uzun bekleme boşlukları 2,5 s'ye kısaltıldı.
+- Ekranda komut tam exe yolu yerine `claude ...` olarak görünür (yol kullanıcı adını içeriyor).
+- Claude Code TUI yerine headless `claude -p` (TUI başlığı hesap adını gösteriyor); çıktı stream-json'dan aynen yazıldı.
+- Sahne 5 anlatımına "of the 61 measured" eklendi (oranın n'si).
+- Görüntü 1706x960'a küçültüldü, alt yazılar ayrı şeritte (yukarıda E notları).
+
 ## Sıradaki
-Prompt 9 D adımı (ses onayından sonra); sonra Prompt 10 — son rakamlar ve gönderim.
+Prompt 9 tamam. Sıradaki: Prompt 10 — son rakamlar ve gönderim (kullanıcı videoyu izleyip YouTube'a liste dışı yükler, linki verir → docs/SUBMISSION.md).
