@@ -7,3 +7,4 @@ dist
 fixtures/
 .wrangler/
 .vercel
+demo/out/

@@ -199,5 +199,18 @@
 - Varsayılan dal `master` → `main` olarak yeniden adlandırıldı (push öncesi).
 - README kanıt tablosunda rakamlar yer tutucu ("updated before submission").
 
+## Prompt 9 — Dürüst kanıt ayrımı + eski Worker'ın silinmesi + demo videosu
+- [x] A /evidence/stats sıkı görünümler (`liquidity_only`, `excl_no_route_at_decision`, `by_source`, her oranda n), panel "Stricter views", README + X taslağı 3, testler 85/85, API + site deploy (97918e9)
+- [x] B `agentguard-web` Worker'ı silindi; adres 404 / error 1042 (c905158)
+- [x] C demo/VIDEO_SCRIPT.md + Kokoro ses örneği (demo/out/voice-sample.wav, repoya girmez) — DUR: kullanıcı onayı bekleniyor
+- [ ] D Görüntü kaydı (site Playwright 1920x1080, gerçek Claude Code oturumu, `npm run verify`)
+- [ ] E Kurgu + seslendirme + alt yazı
+- [ ] F Belgeler + push
+
+### Prompt 9 notlar (2026-12-14)
+- Kanıt (14:00 UTC, 122 karar): ana görünüm eski SQL sonucu ile birebir aynı (anlam korundu). Hesap artık saf `src/evidence/stats.ts`.
+- TTS: Kokoro-82M (Apache-2.0) + `kokoro` 0.9.4 paketi (Apache-2.0), misaki G2P; repo dışında `C:/Users/<kullanıcı>/agentguard-tools/` (venv 1,2 GB CPU torch, model önbelleği `hf/` 314 MB). Ses: `af_heart` (alternatif örnek `am_michael`). Script `demo/video/tts.py` (anlatım metnini VIDEO_SCRIPT.md'den okur).
+- ffmpeg zaten kurulu (Downloads/ffmpeg/bin, PATH'te). Claude Code CLI masaüstü uygulamasının içinde (`claude-code/2.1.345/.../claude.exe`), PATH'te yok.
+
 ## Sıradaki
-Prompt 9 — video; yarın kanıt rakamları güncellenecek (README Evidence tablosu, docs/SUBMISSION.md X paylaşımı 3).
+Prompt 9 D adımı (ses onayından sonra); sonra Prompt 10 — son rakamlar ve gönderim.
