@@ -203,13 +203,17 @@
 - [x] A /evidence/stats sıkı görünümler (`liquidity_only`, `excl_no_route_at_decision`, `by_source`, her oranda n), panel "Stricter views", README + X taslağı 3, testler 85/85, API + site deploy (97918e9)
 - [x] B `agentguard-web` Worker'ı silindi; adres 404 / error 1042 (c905158)
 - [x] C demo/VIDEO_SCRIPT.md + Kokoro ses örneği (demo/out/voice-sample.wav, repoya girmez) — DUR: kullanıcı onayı bekleniyor
-- [ ] D Görüntü kaydı (site Playwright 1920x1080, gerçek Claude Code oturumu, `npm run verify`)
-- [ ] E Kurgu + seslendirme + alt yazı
+- [x] D Görüntü kaydı (`demo/out/`, repoya girmez): site 5 sahne (`site/{hero,check,evidence,verify,agents}.webm` + `site/markers.json`), terminal `term/claude.webm` (gerçek Claude Code oturumu, 1. denemede: BLOCK → ajan durdu, SOL → ALLOW, işlem yok) ve `term/verify.webm` (`npm run verify -- 125` PASS) + `term/markers.json`; seslendirme `voice/scene1..7.wav` + `voice/scenes.json` (am_michael, hız 1,1, toplam 165,6 sn)
+- [ ] E Kurgu + seslendirme + alt yazı — yeni alt oturumda (bağlam yarıyı geçti). Yapılacak: ffmpeg ile her sahnenin görüntüsünü markers'a göre kes (gerekirse tpad ile son kareyi uzat), seslendirmeyi sahne başına hizala, başlık/kapanış kartı (logo.svg + site renkleri, Playwright ile PNG), SRT (`voice/scenes.json` cue'ları + sahne başlangıç ofsetleri), alt yazıyı göm, `demo/out/agentguard-demo.mp4` (1080p H.264 + AAC), `.srt`, `thumbnail.png`; süre < 3:00 (hesap ≈ 2:53); birkaç karede secret / workers.dev / gerçek ad kontrolü. Script'ler `demo/video/` altında commitlenir.
 - [ ] F Belgeler + push
 
 ### Prompt 9 notlar (2026-12-14)
 - Kanıt (14:00 UTC, 122 karar): ana görünüm eski SQL sonucu ile birebir aynı (anlam korundu). Hesap artık saf `src/evidence/stats.ts`.
 - TTS: Kokoro-82M (Apache-2.0) + `kokoro` 0.9.4 paketi (Apache-2.0), misaki G2P; repo dışında `C:/Users/<kullanıcı>/agentguard-tools/` (venv 1,2 GB CPU torch, model önbelleği `hf/` 314 MB). Ses: `af_heart` (alternatif örnek `am_michael`). Script `demo/video/tts.py` (anlatım metnini VIDEO_SCRIPT.md'den okur).
+- D yöntemi: site = `node demo/video/record-site.mjs <mint> <receiptId> [sahne]` (Playwright recordVideo 1920x1080, VP9 ~3 Mbps). Terminal = `term-capture.mjs` gerçek komutu çalıştırıp çıktıyı zamanlarıyla kaydeder, `term-render.mjs` xterm.js'te (araç klasöründe, 2,6 MB) gerçek zamanlamayla oynatıp kaydeder; 2,5 sn'den uzun bekleme boşlukları 2,5 sn'ye kısaltılır. Claude: `claude -p` headless + stream-json → `demo/video/agent-view.mjs` (araç çağrısı, araç sonucu ve ajan metni aynen; init olayı/yollar yazılmaz). Ekranda komut `claude ...` olarak görünür (gerçek exe yolu kullanıcı adını içerdiği için).
+- Kayıt anı kanıtı (15:16 UTC, `demo/out/stats-at-recording.json`): new BLOCK 6 h %68,85 (42/61); ALLOW 10 kararın hepsi trending; trending 6 h ALLOW %0 n=9, MC %0 n=16, BLOCK %0 n=6.
+- Claude Code: masaüstü uygulamasının oturumu dışarıdan çalışan `claude.exe`'ye geçmiyor; kullanıcı `claude auth login` ile ayrıca giriş yaptı (Terminal paneli, 2026-12-14). Çalıştırma ortamında host'un CLAUDE*/ANTHROPIC_BASE_URL değişkenleri temizlenir. Bayraklar: `--mcp-config .mcp.json --strict-mcp-config --tools '' --allowedTools mcp__agentguard__agentguard_check --setting-sources project --disable-slash-commands --no-session-persistence --model sonnet`. Kullanılan: 1 deneme (2 kısa prompt, 8,6 s + 10,2 s).
+- Seçilen token: 97dV78gvYxDv5AHCUYcTwJrXuJLyKFU6gFCAUARqpump (Mallory #125, canlı yeniden kontrol BLOCK, sell_route BLOCK); makbuz 125 verify PASS.
 - ffmpeg zaten kurulu (Downloads/ffmpeg/bin, PATH'te). Claude Code CLI masaüstü uygulamasının içinde (`claude-code/2.1.345/.../claude.exe`), PATH'te yok.
 
 ## Sıradaki
