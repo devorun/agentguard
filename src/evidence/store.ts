@@ -3,7 +3,8 @@
 import type { Verdict } from "../engine/types.js";
 import type { MemoStatus, PendingReceipt, ReceiptStore, ReceiptTable } from "../receipt/publish.js";
 import { MAX_MEMO_ATTEMPTS } from "../receipt/publish.js";
-import { HORIZONS_H, type DecisionRow, type DueFollowup, type EvidenceStore, type FollowupRow, type HorizonH, type StoredRule } from "../mallory/logic.js";
+import type { DecisionRow, DueFollowup, EvidenceStore, FollowupRow, HorizonH, StoredRule } from "../mallory/logic.js";
+import { computeStats, type EvidenceStats, type StatsDecisionRow, type StatsFollowupRow } from "./stats.js";
 
 const b = (v: boolean | null): number | null => (v === null ? null : v ? 1 : 0);
 
@@ -65,67 +66,17 @@ export function d1Store(db: D1Database): EvidenceStore {
   };
 }
 
-const GROUPS: Verdict[] = ["ALLOW", "MANUAL_CONFIRM", "BLOCK"];
+export type { GroupStats, HorizonStats } from "./stats.js";
 
-export interface HorizonStats {
-  horizon_h: HorizonH;
-  /** follow-ups stored (ok + unavailable) */
-  followed_up: number;
-  /** collapsed is not null */
-  measurable: number;
-  collapsed: number;
-  /** collapsed / measurable; null when nothing measurable yet */
-  collapse_rate: number | null;
-  unavailable: number;
-}
-
-export interface GroupStats {
-  decision: Verdict;
-  decisions: number;
-  followed_up: number;
-  horizons: HorizonStats[];
-}
-
-export async function evidenceStats(db: D1Database): Promise<{ groups: GroupStats[]; first_decision_at: string | null; last_decision_at: string | null }> {
-  const [byDecision, byHorizon, span] = await db.batch([
-    db.prepare(`SELECT decision, COUNT(*) AS n FROM decisions GROUP BY decision`),
-    db.prepare(
-      `SELECT d.decision, f.horizon_h, COUNT(*) AS n,
-              SUM(CASE WHEN f.collapsed IS NOT NULL THEN 1 ELSE 0 END) AS measurable,
-              SUM(CASE WHEN f.collapsed = 1 THEN 1 ELSE 0 END) AS collapsed,
-              SUM(CASE WHEN f.status = 'unavailable' THEN 1 ELSE 0 END) AS unavailable,
-              COUNT(DISTINCT f.decision_id) AS decisions
-       FROM followups f JOIN decisions d ON d.id = f.decision_id GROUP BY d.decision, f.horizon_h`,
-    ),
-    db.prepare(`SELECT MIN(created_at) AS first, MAX(created_at) AS last FROM decisions`),
+/** Reads decisions + follow-ups (derived values only) and aggregates them in computeStats (src/evidence/stats.ts). */
+export async function evidenceStats(db: D1Database): Promise<EvidenceStats> {
+  const [dec, fol] = await db.batch([
+    db.prepare(`SELECT id, created_at, decision, source, reserve_usd_at_decision, rules_json FROM decisions`),
+    db.prepare(`SELECT decision_id, horizon_h, reserve_usd, collapsed, status FROM followups`),
   ]);
-  const counts = new Map((byDecision!.results as { decision: Verdict; n: number }[]).map((r) => [r.decision, r.n]));
-  const rows = byHorizon!.results as { decision: Verdict; horizon_h: HorizonH; n: number; measurable: number; collapsed: number; unavailable: number }[];
-  const followed = await db.prepare(`SELECT d.decision, COUNT(DISTINCT f.decision_id) AS n FROM followups f JOIN decisions d ON d.id = f.decision_id GROUP BY d.decision`).all<{ decision: Verdict; n: number }>();
-  const followedBy = new Map(followed.results.map((r) => [r.decision, r.n]));
-  const s = (span!.results as { first: string | null; last: string | null }[])[0];
-  return {
-    groups: GROUPS.map((g) => ({
-      decision: g,
-      decisions: counts.get(g) ?? 0,
-      followed_up: followedBy.get(g) ?? 0,
-      horizons: HORIZONS_H.map((h) => {
-        const r = rows.find((x) => x.decision === g && x.horizon_h === h);
-        const measurable = r?.measurable ?? 0;
-        const collapsed = r?.collapsed ?? 0;
-        return {
-          horizon_h: h,
-          followed_up: r?.n ?? 0,
-          measurable,
-          collapsed,
-          collapse_rate: measurable > 0 ? Math.round((collapsed / measurable) * 10000) / 10000 : null,
-          unavailable: r?.unavailable ?? 0,
-        };
-      }),
-    })),
-    first_decision_at: s?.first ?? null,
-    last_decision_at: s?.last ?? null,
-  };
+  const decisions = dec!.results as (StatsDecisionRow & { created_at: string })[];
+  const times = decisions.map((d) => d.created_at).sort();
+  return computeStats(decisions, fol!.results as StatsFollowupRow[], { first: times[0] ?? null, last: times[times.length - 1] ?? null });
 }
 
 export interface RecentDecision {

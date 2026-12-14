@@ -63,10 +63,18 @@ export interface StatsGroup {
   followed_up: number;
   horizons: Horizon[];
 }
+export interface StatsView {
+  definition: string;
+  groups: StatsGroup[];
+}
 export interface Stats {
   groups: StatsGroup[];
   first_decision_at: string | null;
   last_decision_at: string | null;
+  /** stricter views (Prompt 9): same follow-ups, narrower definition or a subset of decisions */
+  liquidity_only?: StatsView;
+  excl_no_route_at_decision?: StatsView & { excluded_decisions: number };
+  by_source?: { new: StatsView; trending: StatsView };
   method: { collapsed: string; collapse_rate: string; schedule: string; intent: string; note: string; agent: string };
 }
 

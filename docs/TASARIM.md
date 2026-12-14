@@ -122,6 +122,7 @@ Kararlar (Decision Receipt):
 - Bütçe: çalışma başına en fazla 30 Jupiter isteği (public /check ile paylaşılan ücretsiz plan); cron Jupiter isteklerini 4 s'de 1 gönderir (kotanın yarısı, /check'e pay kalır; 30 istek ≈ 2 dk, 15 dk sınırının içinde). Dış subrequest'ler 50'nin altında tutulur (tekrar denemeler dahil). Bütçe biterse kalan iş sonraki çalışmaya kalır. Her havuz bağımsız: bir hata döngüyü durdurmaz. Çalışma sonunda istek sayıları ve süre loglanır.
 - D1'e ham CoinGecko cevabı girmez: sadece karar, kural sonuçları (id + sonuç + türetilmiş değer), aksiyon ve takip ölçümleri.
 - Raporlama: ALLOW / MANUAL_CONFIRM / BLOCK gruplarının collapse oranları (collapsed / ölçülebilen) yan yana; tek grupla iddia kurulmaz. Unavailable sayısı ayrı gösterilir.
+- Dürüst ayrımlar (Prompt 9, kullanıcı isteği): /evidence/stats ana alanları korur ve aynı takipleri üç sıkı görünümle de verir, her oranın yanında n (ölçülebilen): `liquidity_only` (çöktü = yalnız likidite ≥ %50 düştü; rota ve kayıp hariç, n = iki reserve değeri de olan takipler), `excl_no_route_at_decision` (karar anında `sell_route` kuralı BLOCK olan kararlar hariç; onların "rota yok" takibi döngüsel), `by_source` (new / trending ayrı). Hesap saf fonksiyonda (`src/evidence/stats.ts`), D1'den yalnız türetilmiş satırlar okunur.
 - Demo: Claude, MCP üzerinden AgentGuard'ı çağırır (ücretsiz, kullanıcının aboneliğiyle). Simülasyon ya da hata enjeksiyonu her yerde "SIMULATION" etiketi taşır.
 - Önceki projelerden alınan kod ya da UI bileşenleri README'de açıkça belirtilir.
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { getStats, type Stats, type StatsGroup } from "../api";
+import { getStats, type Stats, type StatsGroup, type StatsView } from "../api";
 import { dateTimeText } from "../format";
 import { Attribution } from "./Common";
 
 const SMALL_SAMPLE = 30;
 const NAME = { ALLOW: "ALLOW", MANUAL_CONFIRM: "MANUAL_CONFIRM", BLOCK: "BLOCK" } as const;
+const GROUP_ORDER = ["ALLOW", "MANUAL_CONFIRM", "BLOCK"] as const;
 
 const pct = (r: number | null) => (r === null ? "—" : `${Math.round(r * 1000) / 10} %`);
 
@@ -33,6 +34,75 @@ function Group({ g }: { g: StatsGroup }) {
     </article>
   );
 }
+
+const VIEW_HORIZONS = [6, 24] as const;
+
+function ViewCell({ g }: { g: StatsGroup | undefined }) {
+  if (!g) return <span className="faint">—</span>;
+  return (
+    <span className="view-cell">
+      {VIEW_HORIZONS.map((hz) => {
+        const h = g.horizons.find((x) => x.horizon_h === hz);
+        return (
+          <span key={hz} className="mono">
+            <span className="faint">{hz} h</span> {pct(h?.collapse_rate ?? null)} <span className="faint">n={h?.measurable ?? 0}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function StricterViews({ s }: { s: Stats }) {
+  if (!s.liquidity_only || !s.excl_no_route_at_decision || !s.by_source) return null;
+  const rows: { name: string; what: string; v: StatsView }[] = [
+    { name: "Liquidity only", what: "collapsed = liquidity fell ≥ 50 %; no-route and loss ignored", v: s.liquidity_only },
+    {
+      name: "Excluding no-route-at-decision",
+      what: `drops the ${s.excl_no_route_at_decision.excluded_decisions} decisions blocked for "no sell route", whose no-route follow-up would be circular`,
+      v: s.excl_no_route_at_decision,
+    },
+    { name: "New pools only", what: "decisions on CoinGecko new_pools", v: s.by_source.new },
+    { name: "Trending pools only", what: "decisions on CoinGecko trending_pools", v: s.by_source.trending },
+  ];
+  return (
+    <div className="stricter">
+      <h3>Stricter views</h3>
+      <p className="hint" style={{ margin: "4px 0 12px" }}>
+        The same follow-ups, re-read with a narrower definition or a subset of decisions, so the headline numbers can be checked against themselves. n = measured
+        follow-ups behind each rate.
+      </p>
+      <div className="table-wrap">
+        <table className="stack">
+          <thead>
+            <tr>
+              <th>View</th>
+              {GROUP_ORDER.map((d) => (
+                <th key={d}>{NAME[d]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name}>
+                <td className="wide">
+                  <strong>{r.name}</strong>
+                  <span className="reason">{r.what}</span>
+                </td>
+                {GROUP_ORDER.map((d) => (
+                  <td key={d} data-label={NAME[d]}>
+                    <ViewCell g={r.v.groups.find((g) => g.decision === d)} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 
 export function EvidenceStats() {
   const [s, setS] = useState<Stats | null>(null);
@@ -78,6 +148,7 @@ export function EvidenceStats() {
               <strong>Collapsed</strong> = {s.method.collapsed}. Rate = {s.method.collapse_rate}.
             </p>
           </div>
+          <StricterViews s={s} />
         </>
       )}
       {!s && !error && <p className="muted">Loading evidence…</p>}

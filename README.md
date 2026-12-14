@@ -263,6 +263,19 @@ A token counts as **collapsed** if its pool liquidity fell ≥ 50 % since the de
 | MANUAL_CONFIRM | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
 | BLOCK | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
 
+**Stricter views.** The main definition has two weak spots, so `/evidence/stats` also re-reads the same follow-ups three stricter ways, each rate with its `n`:
+
+- `liquidity_only`: collapsed = pool liquidity fell ≥ 50 %, nothing else. Sell route and round-trip loss are ignored.
+- `excl_no_route_at_decision`: leaves out decisions that were blocked for "no sell route". For those tokens, a "no route" follow-up only repeats the decision, so counting it would be circular.
+- `by_source`: the same rates split by pool source (`new` vs `trending`). The two sources differ a lot (fresh launches vs established pools), so a mixed rate can mostly reflect where tokens came from.
+
+| View (24 h) | ALLOW (n) | MANUAL_CONFIRM (n) | BLOCK (n) |
+|---|---|---|---|
+| Liquidity only | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+| Excluding no-route-at-decision | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+| New pools only | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+| Trending pools only | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+
 ## Limitations & honesty
 
 - **The gate works at integration level.** An agent that calls Jupiter directly can skip AgentGuard; it protects agents that are wired to ask first.

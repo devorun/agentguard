@@ -261,6 +261,8 @@ const EVIDENCE_METHOD = {
   followup_hours: HORIZONS_H,
   collapsed: `liquidity dropped >= ${COLLAPSE.reserveDropPct}% vs decision time OR no sell route OR round-trip loss > ${COLLAPSE.rtLossPct}%`,
   collapse_rate: "collapsed / measurable; unavailable follow-ups are not counted as collapsed",
+  stricter_views:
+    "liquidity_only, excl_no_route_at_decision and by_source re-read the same follow-ups with a narrower definition or a subset of decisions; n = measurable is shown next to every rate",
   note: "Compare groups side by side; no single-group claims. Decisions are not safety ratings.",
 } as const;
 

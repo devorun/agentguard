@@ -47,10 +47,10 @@ Mainnet, read-only: Jupiter Swap API v2 buy and sell-back quotes (no taker, no s
 > Data: @coingecko_api · @superteam
 > https://agentguard-gate.vercel.app
 
-**3. Evidence**
-> Does a pre-trade gate predict anything? Mallory, our test agent, never trades. Every hour it checks fresh pools, then measures collapses 6/24/48 h later.
+**3. Evidence** (headline = the stricter `liquidity_only` view, so a "no sell route" BLOCK cannot count itself; numbers are written in Prompt 10)
+> Does a pre-trade gate predict anything? Our test agent Mallory never trades: it checks fresh pools hourly, then re-measures them 6/24/48 h later.
 >
-> 24 h collapse rate: BLOCK _[x %]_ (n=_[n]_) vs ALLOW _[y %]_ (n=_[n]_). Early data.
+> Liquidity -50% in 24 h: BLOCK _[x %]_ (n=_[n]_) vs ALLOW _[y %]_ (n=_[n]_). Early data.
 >
 > https://agentguard-gate.vercel.app/api/evidence/stats
 > @coingecko_api @superteam

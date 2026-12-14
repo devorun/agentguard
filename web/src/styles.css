@@ -796,6 +796,19 @@ td .mono {
   background: var(--muted);
   transition: width 0.5s var(--ease);
 }
+.stricter {
+  margin-top: 24px;
+}
+.stricter h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.view-cell {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
 .note {
   border-left: 3px solid var(--amber);
   background: var(--amber-soft);
