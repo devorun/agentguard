@@ -217,3 +217,10 @@ Seçim ve gerekçe:
 - Public URL'ler: Worker `[vars] PUBLIC_API_BASE = "https://agentguard-gate.vercel.app/api"`; makbuz cevaplarındaki `url` alanı bununla üretilir (kullanıcı onayı). Önbellek anahtarı Worker'ın kendi origin'iyle kalır.
 - MCP Origin: Worker'ın kendi host'una ek olarak `PUBLIC_API_BASE`'in host'u kabul edilir (kullanıcı onayı); proxy Origin'i aynen iletir. Diğer Origin'ler 403.
 - Panel API'yi göreli `/api` ile çağırır (aynı origin; CSP connect-src `'self'` + public devnet RPC). API Worker'ının workers.dev adresi iç kullanım için çalışmaya devam eder. Eski panel Worker'ı `agentguard-web` 2026-12-14'te silindi (Prompt 9, kullanıcı onayı; yalnız o Worker, başka kaynağa dokunulmadı).
+
+### 12.2 Site v2 (Prompt 10A, 2026-12-15)
+- Amaç: araç sayfası yerine akan bölümlü ürün sitesi (tek sayfa). Kimlik aynı: sıcak koyu zemin, lime / amber / sıcak kırmızı, piksel AG logosu, Space Grotesk + JetBrains Mono; soğuk renk, CoinGecko/Solana logosu yok.
+- Sistem: 8 px aralık ölçeği (`--s-1` 8 … `--s-16` 128), tip ölçeği (`--fs-xs` 12 … `--fs-xl` 24, `--fs-h2` clamp 32–52, `--fs-h1` clamp 42–80), içerik genişliği 1200 px, bölümler arası 128 px (mobil 80). Kartlar: 20 px köşe, yumuşak kenar + iç parıltı (`--glow`); zeminde çok hafif 32 px piksel ızgarası (üstte, maskeyle sönümlenir).
+- Hareket: yalnız CSS + IntersectionObserver (`.reveal` → `.in`), bağımlılık yok; `prefers-reduced-motion`'da reveal hiç açılmaz (`html.reveal-on` eklenmez). Üst menü sabit; kaydırınca bulanık yarı saydam zemin.
+- Bölüm sırası: menü → hero (canlı SOL $250 /check kartı) → canlı metrik şeridi (/evidence/stats) → sorun ("A quote is not an exit", 3 kart, her biri Mallory'nin gerçek bir kararına bağlı) → nasıl çalışır (4 adım, SVG) → canlı check → ajanlar için (sekmeli kod) → kanıt (Mallory + istatistik + sıkı görünümler) → makbuz doğrulama → SSS → altbilgi.
+- Veri kuralı değişmedi: sitedeki her sayı canlı API'den; sahte sayaç, müşteri logosu, alıntı yok. Veri gösteren her bölümde "Data by Coingecko API".
