@@ -1,4 +1,5 @@
-import { API_BASE, GITHUB_URL, PUBLIC_SITE } from "../api";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { API_BASE, DEMO_VIDEO_URL, getHealth, GITHUB_URL, PUBLIC_SITE, type Health } from "../api";
 import { IconIntent, IconPolicy, IconReceipt, IconSources } from "./Icons";
 import { Attribution, CopyButton, NetworkBadges } from "./Common";
 
@@ -71,14 +72,53 @@ const CURL = `curl -s -X POST ${PUBLIC_SITE}/api/check \\
   -H "content-type: application/json" \\
   -d '{"mint":"So11111111111111111111111111111111111111112","amountUsd":250}'`;
 
-function Code({ text, label }: { text: string; label: string }) {
+const TABS = [
+  { id: "json", label: "Claude Code · .mcp.json", file: ".mcp.json (project root)", text: MCP_JSON },
+  { id: "add", label: "claude mcp add", file: "shell", text: MCP_ADD },
+  { id: "curl", label: "curl · REST", file: "shell · POST /check", text: CURL },
+] as const;
+
+function CodeTabs() {
+  const [i, setI] = useState(0);
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const t = TABS[i]!;
+  const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const n = (i + d + TABS.length) % TABS.length;
+    setI(n);
+    refs.current[n]?.focus();
+  };
   return (
-    <div className="code-box">
+    <div className="code-box tabs-box">
       <div className="code-head">
-        <span>{label}</span>
-        <CopyButton text={text} />
+        <div className="tabs" role="tablist" aria-label="Integration snippets" onKeyDown={key}>
+          {TABS.map((x, n) => (
+            <button
+              key={x.id}
+              ref={(el) => {
+                refs.current[n] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${x.id}`}
+              aria-selected={n === i}
+              aria-controls={`panel-${x.id}`}
+              tabIndex={n === i ? 0 : -1}
+              className="tab"
+              onClick={() => setI(n)}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <CopyButton text={t.text} />
       </div>
-      <pre className="code">{text}</pre>
+      <div className="code-file mono">{t.file}</div>
+      <pre className="code" role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} tabIndex={0}>
+        {t.text}
+      </pre>
     </div>
   );
 }
@@ -86,30 +126,32 @@ function Code({ text, label }: { text: string; label: string }) {
 export function ForAgents() {
   return (
     <section className="block" id="agents" aria-labelledby="agents-title">
-      <div className="section-head">
-        <div>
-          <p className="eyebrow">For agents</p>
-          <h2 id="agents-title">One tool call before every buy</h2>
-          <p className="lede">
-            MCP tools <span className="mono">agentguard_check</span> and <span className="mono">agentguard_evidence</span>. Stateless, no auth, read-only; 10 calls per
-            minute per IP. BLOCK → "Do not proceed." MANUAL_CONFIRM → "Ask the human before proceeding."
-          </p>
-        </div>
-      </div>
       <div className="agents">
-        <div className="card">
-          <h3>Claude Code · project .mcp.json</h3>
-          <Code label=".mcp.json" text={MCP_JSON} />
-          <h3>…or add it from the shell</h3>
-          <Code label="claude mcp add command" text={MCP_ADD} />
-        </div>
-        <div className="card">
-          <h3>REST · POST /check</h3>
-          <Code label="curl example" text={CURL} />
+        <div className="agents-copy reveal">
+          <p className="eyebrow">For agents</p>
+          <h2 id="agents-title">One tool call before every buy.</h2>
+          <p className="lede">
+            Two MCP tools, <span className="mono">agentguard_check</span> and <span className="mono">agentguard_evidence</span>, or one REST call. Stateless, no auth,
+            read-only; 10 calls per minute per IP.
+          </p>
+          <ul className="agent-rules">
+            <li>
+              <span className="verdict BLOCK">BLOCK</span> "Do not proceed."
+            </li>
+            <li>
+              <span className="verdict MANUAL_CONFIRM">MANUAL_CONFIRM</span> "Ask the human before proceeding."
+            </li>
+            <li>
+              <span className="verdict ALLOW">ALLOW</span> "May proceed; no trade was executed by AgentGuard."
+            </li>
+          </ul>
           <p className="hint">
             Add <span className="mono">"sizes": true</span> for 100 / 1,000 / 10,000 USD round trips, or <span className="mono">"receipt": true</span> for a devnet
             Decision Receipt (3 per hour per IP). The gate works at integration level: an agent that calls Jupiter directly can bypass it.
           </p>
+        </div>
+        <div className="reveal d1">
+          <CodeTabs />
           <Attribution onchain={false} />
         </div>
       </div>
@@ -117,38 +159,108 @@ export function ForAgents() {
   );
 }
 
+const FAQ = [
+  {
+    q: "Is ALLOW a safety guarantee?",
+    a: "No. ALLOW means the intent does not violate the policy with the evidence available right now. It is not a token safety rating and not a prediction: a token can still lose value or liquidity after an ALLOW.",
+  },
+  {
+    q: "Does AgentGuard trade?",
+    a: "No. It never signs, swaps or holds funds. Mainnet is only read (quotes without a taker, CoinGecko onchain data, the RPC mint account). The only transactions it writes are Decision Receipt memos on Solana devnet. Mallory, the test agent, never trades either: ALLOW means it would proceed.",
+  },
+  {
+    q: "Where does the data come from?",
+    a: "CoinGecko API (onchain price, pools and token info; GeckoTerminal onchain data), Jupiter buy and sell-back quotes, and the Solana mainnet RPC mint account for authorities and Token-2022 extensions. Every rule shows its source endpoint and data age.",
+  },
+  {
+    q: "What does a receipt prove?",
+    a: "A PASS proves the decision report was not changed after it was sealed: its canonical JSON hashes to the value that AgentGuard's receipt key wrote to a devnet memo. It does not prove the market data was true.",
+  },
+  {
+    q: "What are the limits?",
+    a: "Quotes are estimated instant exit costs, not execution guarantees. The gate only protects agents that call it; an agent that calls Jupiter directly can bypass it. The evidence is early and small-sample (see n next to every rate), so it is early evidence, not proof. Rate limit: 10 checks per minute per IP, shared with MCP.",
+  },
+];
+
+export function Faq() {
+  return (
+    <section className="block" id="faq" aria-labelledby="faq-title">
+      <div className="faq">
+        <div className="reveal">
+          <p className="eyebrow">FAQ</p>
+          <h2 id="faq-title">Straight answers.</h2>
+          <p className="lede">What AgentGuard claims, and what it does not.</p>
+        </div>
+        <div className="faq-list reveal d1">
+          {FAQ.map((x) => (
+            <details key={x.q} className="faq-item">
+              <summary>{x.q}</summary>
+              <p>{x.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HealthLine() {
+  const [h, setH] = useState<Health | null>(null);
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    getHealth().then(setH, () => setDown(true));
+  }, []);
+  return (
+    <span className="mono foot-health" aria-live="polite">
+      <span className={`dot ${down ? "down" : h ? "up" : ""}`} aria-hidden="true" />
+      {down ? "API unreachable" : h ? `API online · engine ${h.engine_version} · policy ${h.policy_version}` : "connecting…"}
+    </span>
+  );
+}
+
 export function Footer() {
   return (
     <footer>
       <div className="wrap">
-        <div className="foot-row">
-          <a className="brand" href="#top">
-            <img src="/logo.svg" alt="" width="26" height="26" />
-            AgentGuard
-          </a>
-          <span className="mono" style={{ fontSize: 13 }}>
-            mainnet read-only · devnet receipts
-          </span>
-        </div>
-        <div className="foot-row">
-          <Attribution />
-          <span>
-            {GITHUB_URL ? (
-              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-                Source on GitHub
-              </a>
-            ) : (
-              <span className="faint">Source on GitHub: link added when the repository is public</span>
-            )}
-            {" · "}
+        <div className="foot-grid">
+          <div className="foot-brand">
+            <a className="brand" href="#top">
+              <img src="/logo.svg" alt="" width="30" height="30" />
+              AgentGuard
+            </a>
+            <p className="muted">Deterministic, fail-closed pre-trade gate for Solana AI agents.</p>
+            <HealthLine />
+          </div>
+          <nav className="foot-col" aria-label="Site sections">
+            <h4>Site</h4>
+            <a href="#how">How it works</a>
+            <a href="#check">Live check</a>
+            <a href="#agents">For agents</a>
+            <a href="#evidence">Evidence</a>
+            <a href="#verify">Verify a receipt</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <nav className="foot-col" aria-label="Project links">
+            <h4>Project</h4>
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+              Source on GitHub
+            </a>
+            <a href={DEMO_VIDEO_URL} target="_blank" rel="noopener noreferrer">
+              Demo video (2:51)
+            </a>
+            <a href="#agents">MCP setup</a>
             <a href={`${API_BASE}/health`} target="_blank" rel="noopener noreferrer">
               API health
             </a>
-          </span>
+          </nav>
         </div>
-        <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+        <div className="foot-bottom">
+          <Attribution />
+          <span className="faint">MIT licence · Built for the CoinGecko × Superteam Long Tail hackathon</span>
+        </div>
+        <p className="faint foot-disclaimer">
           AgentGuard is a pre-trade policy gate, not investment advice and not a token safety rating. ALLOW means the intent does not violate the policy with current
-          data; AgentGuard never executes trades. Built for the CoinGecko × Superteam "Long Tail" hackathon, AI Agents track.
+          data; AgentGuard never executes trades.
         </p>
       </div>
     </footer>

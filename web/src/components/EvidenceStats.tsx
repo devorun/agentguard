@@ -115,11 +115,11 @@ export function EvidenceStats() {
   const total = s ? s.groups.reduce((a, g) => a + g.decisions, 0) : 0;
 
   return (
-    <section className="block" id="evidence" aria-labelledby="evidence-title">
-      <div className="section-head">
+    <div className="sub" id="evidence-stats" role="region" aria-labelledby="evidence-title">
+      <div className="sub-head">
         <div>
-          <p className="eyebrow">Evidence · GET /evidence/stats</p>
-          <h2 id="evidence-title">Did the gate's answers hold up?</h2>
+          <p className="eyebrow">Follow-ups · GET /evidence/stats</p>
+          <h3 id="evidence-title">Did the gate's answers hold up?</h3>
           <p className="lede">
             Mallory re-measures each decision 6, 24 and 48 hours later. Collapse rates are shown per decision group, side by side — no single-group claims.
           </p>
@@ -153,6 +153,6 @@ export function EvidenceStats() {
       )}
       {!s && !error && <p className="muted">Loading evidence…</p>}
       <Attribution />
-    </section>
+    </div>
   );
 }

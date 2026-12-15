@@ -34,11 +34,11 @@ export function MalloryFeed({ onVerify }: { onVerify: (id: string) => void }) {
   }, []);
 
   return (
-    <section className="block" id="mallory" aria-labelledby="mallory-title">
-      <div className="section-head">
+    <div className="sub" id="mallory" role="region" aria-labelledby="mallory-title">
+      <div className="sub-head">
         <div>
           <p className="eyebrow">Autonomous test agent · GET /evidence/recent</p>
-          <h2 id="mallory-title">Mallory runs on her own</h2>
+          <h3 id="mallory-title">Mallory runs on her own</h3>
           <p className="lede">
             Every :00 UTC a scheduled agent picks 3 new and 2 trending Solana pools, asks AgentGuard about a $250 buy and obeys the answer. Every :30 it re-measures
             older decisions. Mallory never trades: ALLOW means it <em>would</em> proceed.
@@ -141,6 +141,6 @@ export function MalloryFeed({ onVerify }: { onVerify: (id: string) => void }) {
         ratings.
       </p>
       <Attribution />
-    </section>
+    </div>
   );
 }

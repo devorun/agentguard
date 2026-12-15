@@ -5,7 +5,8 @@ import { Hero } from "./components/Hero";
 import { MetricStrip, Nav, ProblemSection } from "./components/Landing";
 import { MalloryFeed } from "./components/MalloryFeed";
 import { VerifyPanel } from "./components/VerifyPanel";
-import { Footer, ForAgents, HowItWorks } from "./components/Sections";
+import { Attribution } from "./components/Common";
+import { Faq, Footer, ForAgents, HowItWorks } from "./components/Sections";
 
 /** Scroll reveal with IntersectionObserver only; skipped entirely when the visitor prefers reduced motion. */
 function useReveal() {
@@ -52,9 +53,23 @@ export function App() {
         <HowItWorks />
         <CheckPanel onVerify={verify} />
         <ForAgents />
-        <MalloryFeed onVerify={verify} />
-        <EvidenceStats />
+        <section className="block" id="evidence" aria-labelledby="evidence-main-title">
+          <div className="section-head reveal">
+            <div>
+              <p className="eyebrow">Evidence</p>
+              <h2 id="evidence-main-title">An agent that tests the gate every hour.</h2>
+              <p className="lede">
+                Mallory asks AgentGuard about real new and trending Solana pools, obeys the answer, then re-measures every pool 6, 24 and 48 hours later. Early
+                evidence, not proof.
+              </p>
+            </div>
+            <Attribution onchain={false} />
+          </div>
+          <MalloryFeed onVerify={verify} />
+          <EvidenceStats />
+        </section>
         <VerifyPanel requestId={verifyReq} />
+        <Faq />
       </main>
       <Footer />
     </>

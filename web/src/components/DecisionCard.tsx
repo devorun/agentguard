@@ -22,7 +22,7 @@ export function DecisionCard({ r, cache, onVerify }: { r: CheckResult; cache: st
   const reference = r.sources.find((s) => s.role === "price")?.reference ?? "unknown";
   const rx = r.receipt;
   return (
-    <article className="card decision" aria-live="polite" aria-label={`Decision ${r.decision}`}>
+    <article className={`card decision pad-lg d-${r.decision}`} aria-live="polite" aria-label={`Decision ${r.decision}`}>
       <div className="decision-head">
         <span className={`big-verdict ${r.decision}`}>{r.decision}</span>
         <div>
@@ -83,7 +83,7 @@ export function DecisionCard({ r, cache, onVerify }: { r: CheckResult; cache: st
           </thead>
           <tbody>
             {shown.map((x) => (
-              <tr key={x.id} className={x.result !== "ALLOW" ? "hit" : undefined}>
+              <tr key={x.id} className={x.result !== "ALLOW" ? `hit hit-${x.result}` : undefined}>
                 <td data-label="Rule" className="wide">
                   {RULE_LABEL[x.id] ?? x.id}
                   <span className="reason">{x.reason}</span>
@@ -91,14 +91,14 @@ export function DecisionCard({ r, cache, onVerify }: { r: CheckResult; cache: st
                 <td data-label="Result">
                   <Verdict v={x.result} />
                 </td>
-                <td data-label="Observed" className="mono">{observedText(x)}</td>
+                <td data-label="Observed" className="mono num">{observedText(x)}</td>
                 <td data-label="Limit" className="muted" style={{ fontSize: 12.5 }}>
                   {x.limit}
                 </td>
                 <td data-label="Source endpoint" className="wide">
                   <span className="endpoint">{endpointText(x.sourceEndpoint, mint)}</span>
                 </td>
-                <td data-label="Data age" className="mono">{ageText(x.ageSeconds)}</td>
+                <td data-label="Data age" className="mono num nowrap">{ageText(x.ageSeconds)}</td>
               </tr>
             ))}
           </tbody>

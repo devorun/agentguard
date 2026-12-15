@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, getRecentShared, isMint, postCheck, SOL_MINT, type CheckOutcome, type RecentRow } from "../api";
 import { shortMint } from "../format";
 import { DecisionCard } from "./DecisionCard";
+import { NetworkBadges } from "./Common";
 
 export function CheckPanel({ onVerify }: { onVerify: (id: string) => void }) {
   const [mint, setMint] = useState(SOL_MINT);
@@ -46,15 +47,16 @@ export function CheckPanel({ onVerify }: { onVerify: (id: string) => void }) {
 
   return (
     <section className="block" id="check" aria-labelledby="check-title">
-      <div className="section-head">
+      <div className="section-head reveal">
         <div>
           <p className="eyebrow">Live check · POST /check</p>
-          <h2 id="check-title">Ask the gate before you buy</h2>
+          <h2 id="check-title">Ask the gate before you buy.</h2>
           <p className="lede">A real USDC → token buy intent against live mainnet data. Nothing is signed, nothing is swapped.</p>
         </div>
+        <NetworkBadges />
       </div>
       <div className="check-grid">
-        <form className="card form" onSubmit={submit} aria-label="Check a buy intent">
+        <form className="card form pad-lg" onSubmit={submit} aria-label="Check a buy intent">
           <div className="form-row">
             <div className="field">
               <label htmlFor="mint">Token mint (Solana)</label>
@@ -94,16 +96,24 @@ export function CheckPanel({ onVerify }: { onVerify: (id: string) => void }) {
 
         <div>
           {busy && (
-            <div className="card loading" role="status">
-              <strong>Gathering evidence…</strong>
+            <div className="card loading pad-lg" role="status">
+              <strong>Gathering live evidence…</strong>
               <div className="progress">
                 <span />
               </div>
               <ul className="steps-live">
-                <li>Jupiter: buy quote and sell-back quote (mainnet, no taker)</li>
-                <li>CoinGecko: price, pools, token info</li>
-                <li>Solana RPC: mint account and Token-2022 extensions</li>
-                <li>Deterministic policy → decision{receipt ? " → devnet memo" : ""}</li>
+                <li>
+                  <span className="src-tag">Jupiter</span> buy quote and sell-back quote (mainnet, no taker)
+                </li>
+                <li>
+                  <span className="src-tag">CoinGecko</span> price, pools, token info
+                </li>
+                <li>
+                  <span className="src-tag">Solana RPC</span> mint account and Token-2022 extensions
+                </li>
+                <li>
+                  <span className="src-tag">Policy</span> 19 deterministic rules → decision{receipt ? " → devnet memo" : ""}
+                </li>
               </ul>
             </div>
           )}
@@ -114,8 +124,8 @@ export function CheckPanel({ onVerify }: { onVerify: (id: string) => void }) {
           )}
           {out && !busy && <DecisionCard r={out.result} cache={out.cache} onVerify={onVerify} />}
           {!out && !busy && !error && (
-            <div className="card flat" style={{ minHeight: 140, display: "grid", placeItems: "center", textAlign: "center" }}>
-              <p className="muted" style={{ maxWidth: 360 }}>
+            <div className="card flat check-empty">
+              <p className="muted">
                 Pick a preset or enter a mint. The decision, the rule that triggered it, the observed value, the limit, the source endpoint and the data age
                 appear here.
               </p>

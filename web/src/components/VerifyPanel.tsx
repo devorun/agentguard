@@ -146,10 +146,10 @@ export function VerifyPanel({ requestId }: { requestId: { id: string; n: number 
 
   return (
     <section className="block" id="verify" aria-labelledby="verify-title">
-      <div className="section-head">
+      <div className="section-head reveal">
         <div>
           <p className="eyebrow">Decision Receipt · verified in your browser</p>
-          <h2 id="verify-title">Don't trust the API. Verify it.</h2>
+          <h2 id="verify-title">Don't trust the API. Verify&nbsp;it.</h2>
           <p className="lede">
             Each decision is sealed as canonical JSON, hashed with SHA-256 and the hash is written to a Solana devnet memo by AgentGuard's receipt key. This page
             redoes the check without the server's word for it.
@@ -157,8 +157,9 @@ export function VerifyPanel({ requestId }: { requestId: { id: string; n: number 
         </div>
         <span className="chip devnet">devnet receipt</span>
       </div>
-      <div className="card" style={{ display: "grid", gap: 18 }}>
-        <form className="form-row" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }} onSubmit={submit}>
+      <div className="verify-grid">
+        <div className="card pad-lg verify-side reveal">
+        <form className="form-row verify-form" onSubmit={submit}>
           <div className="field">
             <label htmlFor="rid">Decision id (e.g. 12 = Mallory decision, c1 = /check receipt)</label>
             <input id="rid" className="input" value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} autoComplete="off" />
@@ -167,7 +168,16 @@ export function VerifyPanel({ requestId }: { requestId: { id: string; n: number 
             {busy ? "Verifying…" : "Verify"}
           </button>
         </form>
-        <ol className="verify-steps">
+        <p className="note" style={{ margin: 0 }}>
+          {RECEIPT_WORDING} A PASS proves this report was not changed after it was sealed; it does not prove that the market data was true.
+        </p>
+        <p className="hint">
+          Signer checked against the address in the source code: <span className="mono">{RECEIPT_SIGNER_ADDRESS}</span> · memo program{" "}
+          <span className="mono">{shortMint(MEMO_PROGRAM_ADDRESS)}</span> · CLI equivalent: <span className="mono">npm run verify -- {id || "12"}</span>
+        </p>
+        </div>
+        <div className="card pad-lg verify-run reveal d1" aria-label="Verification steps">
+        <ol className="verify-steps timeline">
           {steps.map((s, i) => (
             <li key={i} className={`vstep ${s.state}`}>
               <span className="dot" aria-hidden="true">
@@ -202,13 +212,7 @@ export function VerifyPanel({ requestId }: { requestId: { id: string; n: number 
             )}
           </div>
         )}
-        <p className="note" style={{ margin: 0 }}>
-          {RECEIPT_WORDING} A PASS proves this report was not changed after it was sealed; it does not prove that the market data was true.
-        </p>
-        <p className="hint">
-          Signer checked against the address in the source code: <span className="mono">{RECEIPT_SIGNER_ADDRESS}</span> · memo program{" "}
-          <span className="mono">{shortMint(MEMO_PROGRAM_ADDRESS)}</span> · CLI equivalent: <span className="mono">npm run verify -- {id || "12"}</span>
-        </p>
+        </div>
       </div>
     </section>
   );
