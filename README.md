@@ -6,13 +6,13 @@
 
 **Live demo: https://agentguard-gate.vercel.app** · **Source: https://github.com/devorun/agentguard**. On the site you can run a live check, read the decision card with every rule, watch Mallory (the autonomous test agent) and verify a Decision Receipt in your browser.
 
-![AgentGuard: a live BLOCK decision with the rules that fired](web/screenshots/desktop-3-check-block.png)
+![AgentGuard site: the hero runs a live SOL $250 check on page load](web/screenshots/v2/desktop-1-hero.png)
 
-| Mallory's live feed | Receipt verified in the browser | Mobile |
+| Live BLOCK decision with the rules that fired | Receipt verified in the browser | Mobile |
 |---|---|---|
-| ![Mallory feed](web/screenshots/desktop-4-mallory.png) | ![Receipt verification PASS](web/screenshots/desktop-6-verify.png) | ![Mobile hero](web/screenshots/mobile-1-hero.png) |
+| ![Live BLOCK decision](web/screenshots/v2/desktop-4-check-block.png) | ![Receipt verification PASS](web/screenshots/v2/desktop-7-verify.png) | ![Mobile hero](web/screenshots/v2/mobile-1-hero.png) |
 
-More screenshots (desktop 1440 px, mobile 390 px): [`web/screenshots/`](web/screenshots/).
+Full page and every section (desktop 1440 px, mobile 390 px): [`web/screenshots/v2/`](web/screenshots/v2/), e.g. the [whole desktop page](web/screenshots/v2/desktop-0-full.png) and the [evidence section](web/screenshots/v2/desktop-6-evidence.png).
 
 ---
 

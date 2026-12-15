@@ -235,13 +235,15 @@
 - [x] B Bölüm 1–5: menü, hero + canlı SOL $250 /check kartı, canlı metrik şeridi, sorun kartları (gerçek Mallory kararlarına bağlı), 4 adımlı SVG akış (6f7ff1f)
 - [x] C Bölüm 6–11: canlı check, sekmeli "For agents", kanıt (Mallory + istatistik + sıkı görünümler), makbuz zaman çizelgesi, SSS, altbilgi (4465e3a)
 - [x] D Preview deploy + ekran görüntüleri `web/screenshots/v2/` (18 dosya) + düzeltmeler
-- [ ] E Kullanıcı onayından sonra production + README görüntüleri + push
+- [x] E Production (kullanıcı onayı): deployment `agentguard-gate-47bqrwwtg-devorun.vercel.app` → https://agentguard-gate.vercel.app; canlıda `npm run shots` (hero SOL ALLOW, BLOCK yeniden kontrol BLOCK, makbuz 12 PASS, konsol hatası/taşma/düşük kontrast yok), `smoke:mcp` ALL PASS, /api/health·stats·recent 200, CSP aynı; README görüntüleri v2'ye geçti, eski 14 görüntü `web/screenshots/v1/`'e taşındı; push
 
 ### Prompt 10A notlar
 - Yalnız `web/` değişti (API, Worker, cron, politika, MCP, proxy, vercel.json aynı). Yeni bağımlılık yok. Dev sunucusu `/api`'yi public siteye yönlendirir (vite.config, yalnız dev/preview).
 - Preview: https://agentguard-gate-fvqtjy9kz-devorun.vercel.app — Vercel Authentication (Deployment Protection) açık, yalnız giriş yapmış hesap görür. Preview ortamında `AGENTGUARD_API_ORIGIN` yok → preview'da `/api` "proxy not configured" döner (production etkilenmez). Bu yüzden görüntüler aynı production build'inden (`vite build` + `vite preview`, `/api` → canlı public API) alındı: `node scripts/shots.mjs http://localhost:5191 https://agentguard-gate.vercel.app/api`.
 - `npm run shots` artık `web/screenshots/v2/`'ye yazar: her görünümde tam sayfa + 8 bölüm; hero SOL ALLOW, Mallory BLOCK yeniden kontrol BLOCK, makbuz 12 PASS; konsol hatası yok, yatay taşma yok, düşük kontrast yok. İki görünüm arasında 62 s beklenir (10 /check/dk sınırı).
+- Geri dönüş: önceki production deployment `agentguard-gate-dxik26b8u-devorun.vercel.app` (2026-12-14 14:15 UTC). Komut: `vercel rollback agentguard-gate-dxik26b8u-devorun.vercel.app` (ya da Vercel panelinde o deployment → Promote / Instant Rollback).
+- Yan etki (2026-12-15): preview'u kontrol için çalıştırılan `vercel curl` projeye kendiliğinden bir "Protection Bypass for Automation" secret'ı ekledi (değer yazdırılmadı). Kaldırmak için: Vercel → proje → Settings → Deployment Protection → Protection Bypass for Automation → revoke (kullanıcı kararı).
 - Hero kartı her açılışta 1 /check harcar (IP başına 10/dk ile ortak); 429'da kart "No decision" + "Try again" gösterir.
 
 ## Sıradaki
-Prompt 9 tamam. Sıradaki: Prompt 10 — son rakamlar ve gönderim (kullanıcı videoyu izleyip YouTube'a liste dışı yükler, linki verir → docs/SUBMISSION.md).
+Prompt 10A tamam (site v2 canlıda). Sıradaki: videonun site sahnelerinin yeni tasarımla yeniden kaydı, sonra Prompt 10 — son rakamlar ve gönderim (kullanıcı videoyu izleyip YouTube'a liste dışı yükler, linki verir → docs/SUBMISSION.md).
