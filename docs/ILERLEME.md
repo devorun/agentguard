@@ -245,5 +245,10 @@
 - Yan etki (2026-12-15): preview'u kontrol için çalıştırılan `vercel curl` projeye kendiliğinden bir "Protection Bypass for Automation" secret'ı ekledi (değer yazdırılmadı). Kaldırmak için: Vercel → proje → Settings → Deployment Protection → Protection Bypass for Automation → revoke (kullanıcı kararı).
 - Hero kartı her açılışta 1 /check harcar (IP başına 10/dk ile ortak); 429'da kart "No decision" + "Try again" gösterir.
 
+## Prompt 10 — Gönderim için son dokunuş (2026-12-15)
+- [x] A README: en üstte video linki; Evidence yer tutucuları kaldırıldı, canlı `/api/evidence/stats` (13:11 UTC, 202 karar: BLOCK 144 / MC 47 / ALLOW 11) ana görünüm + liquidity_only + excl_no_route_at_decision (44 BLOCK hariç) + by_source için 6/24/48 h oranları (collapsed / n); dürüst yorum paragrafı ("early evidence, not proof"; ALLOW'ların hepsi trending, gruplar doğrudan karşılaştırılamaz)
+- [x] B docs/SUBMISSION.md: video linki, son rakamlar, ekran görüntüsü linki; tek X metni (X ağırlıklı 269 karakter, linkler 23)
+- [x] C Kontrol: yer tutucu / TODO / "updated before submission" yok; testler 85/85, typecheck, web build, check:env PASS; diff'te anahtar yok; /api/health 200; push
+
 ## Sıradaki
-Prompt 10A tamam (site v2 canlıda). Video yenilemesi atlandı (kullanıcı kararı, 2026-12-15): mevcut video https://youtu.be/nZ0DoMmUTv0 eski site tasarımını gösterir ve olduğu gibi kalır. Sıradaki: Prompt 10 — son rakamlar ve gönderim (kullanıcı videoyu izleyip YouTube'a liste dışı yükler, linki verir → docs/SUBMISSION.md).
+Gönderim: kullanıcı docs/SUBMISSION.md metinleriyle Superteam formunu doldurur (son tarih 15 Aralık 2026 23:59 UTC). Video eski site tasarımını gösterir (README'de not edildi).

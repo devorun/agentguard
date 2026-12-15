@@ -1,5 +1,7 @@
 # AgentGuard
 
+**Demo video: https://youtu.be/nZ0DoMmUTv0** (2:52; recorded on 14 Dec 2026 with the previous site design, same API and data)
+
 **A deterministic, fail-closed pre-trade gate for AI agents on Solana.** Before an agent buys a token with USDC, it asks AgentGuard and gets `ALLOW`, `MANUAL_CONFIRM` or `BLOCK`, backed by live CoinGecko onchain data, real Jupiter buy *and sell-back* quotes and Solana mint checks.
 
 > **Your agent can't buy what it can't sell.**
@@ -257,11 +259,13 @@ Live numbers: **https://agentguard-gate.vercel.app/api/evidence/stats** (and the
 
 A token counts as **collapsed** if its pool liquidity fell ≥ 50 % since the decision, **or** there is no sell route, **or** the $250 round-trip loss is > 50 %. If none of the three can be measured, the follow-up counts as *unavailable*, not as collapsed. A timeout or 429 is never read as "no route". Collapse rate = collapsed / measurable, shown **per decision group side by side** (ALLOW vs MANUAL_CONFIRM vs BLOCK) rather than as a claim about one group.
 
-| Group | Decisions | 6 h collapse rate (n) | 24 h (n) | 48 h (n) |
+Snapshot: **2026-12-15 13:11 UTC**, 202 decisions (first 2026-12-13 11:08 UTC, last 2026-12-15 13:01 UTC). Each cell is collapse rate (collapsed / n), n = measurable follow-ups; no follow-up was unavailable.
+
+| Group | Decisions | 6 h (collapsed / n) | 24 h (collapsed / n) | 48 h (collapsed / n) |
 |---|---|---|---|---|
-| ALLOW | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
-| MANUAL_CONFIRM | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
-| BLOCK | _updated before submission_ | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+| ALLOW | 11 | 0.0 % (0/11) | 0.0 % (0/9) | 0.0 % (0/2) |
+| MANUAL_CONFIRM | 47 | 46.2 % (18/39) | 42.3 % (11/26) | 75.0 % (3/4) |
+| BLOCK | 144 | 66.7 % (84/126) | 67.1 % (53/79) | 87.5 % (7/8) |
 
 **Stricter views.** The main definition has two weak spots, so `/evidence/stats` also re-reads the same follow-ups three stricter ways, each rate with its `n`:
 
@@ -269,19 +273,31 @@ A token counts as **collapsed** if its pool liquidity fell ≥ 50 % since the de
 - `excl_no_route_at_decision`: leaves out decisions that were blocked for "no sell route". For those tokens, a "no route" follow-up only repeats the decision, so counting it would be circular.
 - `by_source`: the same rates split by pool source (`new` vs `trending`). The two sources differ a lot (fresh launches vs established pools), so a mixed rate can mostly reflect where tokens came from.
 
-| View (24 h) | ALLOW (n) | MANUAL_CONFIRM (n) | BLOCK (n) |
-|---|---|---|---|
-| Liquidity only | _updated before submission_ | _updated before submission_ | _updated before submission_ |
-| Excluding no-route-at-decision | _updated before submission_ | _updated before submission_ | _updated before submission_ |
-| New pools only | _updated before submission_ | _updated before submission_ | _updated before submission_ |
-| Trending pools only | _updated before submission_ | _updated before submission_ | _updated before submission_ |
+Same snapshot (2026-12-15 13:11 UTC):
+
+| View | Group | Decisions | 6 h (collapsed / n) | 24 h (collapsed / n) | 48 h (collapsed / n) |
+|---|---|---|---|---|---|
+| Liquidity only | ALLOW | 11 | 0.0 % (0/11) | 0.0 % (0/9) | 0.0 % (0/2) |
+| Liquidity only | MANUAL_CONFIRM | 47 | 46.2 % (18/39) | 42.3 % (11/26) | 75.0 % (3/4) |
+| Liquidity only | BLOCK | 144 | 38.9 % (49/126) | 43.0 % (34/79) | 50.0 % (4/8) |
+| Excluding no-route-at-decision (44 BLOCKs left out) | ALLOW | 11 | 0.0 % (0/11) | 0.0 % (0/9) | 0.0 % (0/2) |
+| Excluding no-route-at-decision | MANUAL_CONFIRM | 47 | 46.2 % (18/39) | 42.3 % (11/26) | 75.0 % (3/4) |
+| Excluding no-route-at-decision | BLOCK | 100 | 51.2 % (44/86) | 53.6 % (30/56) | 75.0 % (3/4) |
+| New pools only | ALLOW | 0 | — (n=0) | — (n=0) | — (n=0) |
+| New pools only | MANUAL_CONFIRM | 22 | 94.7 % (18/19) | 100.0 % (9/9) | 100.0 % (2/2) |
+| New pools only | BLOCK | 134 | 72.4 % (84/116) | 70.8 % (51/72) | 85.7 % (6/7) |
+| Trending pools only | ALLOW | 11 | 0.0 % (0/11) | 0.0 % (0/9) | 0.0 % (0/2) |
+| Trending pools only | MANUAL_CONFIRM | 25 | 0.0 % (0/20) | 11.8 % (2/17) | 50.0 % (1/2) |
+| Trending pools only | BLOCK | 10 | 0.0 % (0/10) | 28.6 % (2/7) | 100.0 % (1/1) |
+
+**How to read this: early evidence, not proof.** Tokens that AgentGuard blocked collapsed far more often than the ones it allowed (6 h: BLOCK 66.7 %, n=126, vs ALLOW 0 %, n=11), and the gap stays under the stricter views (liquidity only: BLOCK 38.9 %, n=126; without no-route BLOCKs: 51.2 %, n=86). But the groups are not directly comparable. All 11 ALLOWs came from trending pools, while 134 of the 144 BLOCKs came from fresh `new_pools` launches, and pool source alone moves the rate a lot (6 h BLOCK: new 72.4 %, n=116, vs trending 0 %, n=10). Within trending pools the 6 h rates are 0 % for every group. The samples are small (the 48 h cells have n ≤ 8), there is no control group, and a decision is not a safety rating. The live endpoint keeps growing every hour.
 
 ## Limitations & honesty
 
 - **The gate works at integration level.** An agent that calls Jupiter directly can skip AgentGuard; it protects agents that are wired to ask first.
 - **A quote is not an execution guarantee.** Round-trip loss is the estimated instant exit cost at decision time. Prices and liquidity can change a second later.
 - **A receipt verifies report integrity, not market data.** It proves the report was not edited after the decision. It does not prove the inputs were right.
-- **Early data, small sample.** Mallory started on 13 Dec 2026. Collapse rates rest on a few dozen decisions and are reported with their `n`. Read them as an early signal, not a statistic.
+- **Early data, small sample.** Mallory started on 13 Dec 2026. Collapse rates rest on about 200 decisions (48 h cells: n ≤ 8) and are reported with their `n`. Read them as early evidence, not proof.
 - **Holder data is CoinGecko Beta.** Top holders may include pool or exchange accounts. That rule can only ask for confirmation (`MANUAL_CONFIRM`), never `BLOCK`.
 - `ALLOW` is not "safe" and not "buy". AgentGuard labels no token a scam and executes no trades. It is not investment advice.
 - Free plans everywhere: Cloudflare Workers Free, the Jupiter free plan (1 request per 2 s, shared by all checks) and Vercel Hobby. Under load, checks hit rate limits, and a quote that times out gives `MANUAL_CONFIRM`, never `ALLOW`.

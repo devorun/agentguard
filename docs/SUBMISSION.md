@@ -27,30 +27,29 @@ Mainnet, read-only: Jupiter Swap API v2 buy and sell-back quotes (no taker, no s
 - REST: `POST https://agentguard-gate.vercel.app/api/check`
 - Live evidence: https://agentguard-gate.vercel.app/api/evidence/stats
 - Example devnet memo (one Mallory cycle, 5 decision hashes): https://explorer.solana.com/tx/26CkU85MTdnv9YspPZW8Uq7bvnmEWzLh2tp76QZeTMqu9sa1gMx95h9Qvo2Hxq8yXKNRGY5tnLFnSV7rpy4KFMsw?cluster=devnet
-- Demo video (≤ 3 min): _[video link — added in Prompt 9]_
+- Demo video (2:52): https://youtu.be/nZ0DoMmUTv0 (recorded on 14 Dec 2026 with the previous site design, same API and data)
+- Screenshots (current site): https://github.com/devorun/agentguard/tree/main/web/screenshots/v2
 
-## X posts (drafts, ≤ 280 characters; links count as 23)
+## Final numbers (live `/api/evidence/stats`, 2026-12-15 13:11 UTC)
+202 Mallory decisions since 2026-12-13 11:08 UTC: 144 BLOCK, 47 MANUAL_CONFIRM, 11 ALLOW. Collapse rate = collapsed / n (measurable follow-ups; none unavailable).
 
-**1. Launch**
+| Group | 6 h | 24 h | 48 h |
+|---|---|---|---|
+| ALLOW | 0.0 % (0/11) | 0.0 % (0/9) | 0.0 % (0/2) |
+| MANUAL_CONFIRM | 46.2 % (18/39) | 42.3 % (11/26) | 75.0 % (3/4) |
+| BLOCK | 66.7 % (84/126) | 67.1 % (53/79) | 87.5 % (7/8) |
+| BLOCK, liquidity only | 38.9 % (49/126) | 43.0 % (34/79) | 50.0 % (4/8) |
+| BLOCK, excl. no-route-at-decision | 51.2 % (44/86) | 53.6 % (30/56) | 75.0 % (3/4) |
+| BLOCK, new pools | 72.4 % (84/116) | 70.8 % (51/72) | 85.7 % (6/7) |
+| BLOCK, trending pools | 0.0 % (0/10) | 28.6 % (2/7) | 100.0 % (1/1) |
+
+Early evidence, not proof: all 11 ALLOWs came from trending pools and most BLOCKs from new pools, so the groups are not directly comparable; full tables and reading in the README "Evidence" section.
+
+## X post (≤ 280 characters; links count as 23)
 > AI agents can buy tokens they can't sell.
 >
-> AgentGuard: a fail-closed pre-trade gate for Solana agents. Before a buy, the agent asks over MCP → ALLOW / MANUAL_CONFIRM / BLOCK from real buy + sell-back quotes and @coingecko_api data.
+> AgentGuard is a fail-closed pre-trade gate for Solana agents: ALLOW / MANUAL_CONFIRM / BLOCK over MCP, from real buy + sell-back quotes and @coingecko_api data.
 >
 > https://agentguard-gate.vercel.app
-> @superteam Long Tail
-
-**2. The finding: buyable but not sellable**
-> Fresh Solana pools, same pattern: Jupiter quotes the buy, but selling the same amount back returns "Failed to get quotes".
->
-> A price-only agent buys it. AgentGuard quotes the exit first: no sell route → BLOCK.
->
-> Data: @coingecko_api · @superteam
-> https://agentguard-gate.vercel.app
-
-**3. Evidence** (headline = the stricter `liquidity_only` view, so a "no sell route" BLOCK cannot count itself; numbers are written in Prompt 10)
-> Does a pre-trade gate predict anything? Our test agent Mallory never trades: it checks fresh pools hourly, then re-measures them 6/24/48 h later.
->
-> Liquidity -50% in 24 h: BLOCK _[x %]_ (n=_[n]_) vs ALLOW _[y %]_ (n=_[n]_). Early data.
->
-> https://agentguard-gate.vercel.app/api/evidence/stats
-> @coingecko_api @superteam
+> Demo: https://youtu.be/nZ0DoMmUTv0
+> @superteam
