@@ -64,6 +64,16 @@ export function observedText(r: RuleResult): string {
     .join(" · ");
 }
 
+/** Short form for small cards: only the headline figure of a multi-part observed value (e.g. "ratio 0.0018 %"). */
+export function compactObservedText(r: RuleResult): string {
+  const v = derivedObserved(r);
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    const first = Object.entries(v as Record<string, unknown>).find(([k, x]) => /pct$/i.test(k) && typeof x === "number");
+    if (first) return `${KEY_LABEL[first[0]] ?? first[0]} ${scalar(first[0], first[1])}`;
+  }
+  return observedText(r);
+}
+
 export function ageText(s: number | null | undefined): string {
   if (s === null || s === undefined) return "—";
   if (s < 120) return `${s} s`;

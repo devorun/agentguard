@@ -1,35 +1,59 @@
-import { API_BASE, PUBLIC_SITE } from "../api";
+import { API_BASE, GITHUB_URL, PUBLIC_SITE } from "../api";
+import { IconIntent, IconPolicy, IconReceipt, IconSources } from "./Icons";
 import { Attribution, CopyButton, NetworkBadges } from "./Common";
 
-/** Public source repository (MIT). */
-export const GITHUB_URL: string | null = "https://github.com/devorun/agentguard";
-
 const STEPS = [
-  { t: "Intent", d: "An agent wants to buy a token with USDC: mint + amount. Over MCP or plain REST." },
-  { t: "Live evidence", d: "Jupiter buy and sell-back quotes, CoinGecko price, pools and token info, Solana RPC mint account. Mainnet, read-only." },
-  { t: "Deterministic policy", d: "19 fixed rules: exit route, round-trip loss, liquidity share, price deviation, authorities, Token-2022, data age. No LLM, no score." },
-  { t: "Decision + receipt", d: "ALLOW, BLOCK or MANUAL_CONFIRM with the rule, value, limit, source and age. Optional SHA-256 receipt on a devnet memo." },
+  { icon: <IconIntent />, t: "Intent", d: "An agent wants to buy a token with USDC: mint + amount, over MCP or plain REST.", tags: ["MCP", "REST"] },
+  {
+    icon: <IconSources />,
+    t: "Live evidence",
+    d: "Buy and sell-back quotes, price, pools, token info and the mint account. Mainnet, read-only, nothing signed.",
+    tags: ["CoinGecko", "Jupiter", "Solana RPC"],
+  },
+  {
+    icon: <IconPolicy />,
+    t: "Deterministic policy",
+    d: "19 fixed rules: exit route, round-trip loss, liquidity share, price deviation, authorities, Token-2022, data age. No LLM, no score.",
+    tags: ["fail-closed"],
+  },
+  {
+    icon: <IconReceipt />,
+    t: "Decision + receipt",
+    d: "ALLOW, BLOCK or MANUAL_CONFIRM with the rule, value, limit, source and age. Optional SHA-256 receipt in a devnet memo.",
+    tags: ["devnet memo"],
+  },
 ];
 
 export function HowItWorks() {
   return (
     <section className="block" id="how" aria-labelledby="how-title">
-      <div className="section-head">
+      <div className="section-head reveal">
         <div>
           <p className="eyebrow">How it works</p>
-          <h2 id="how-title">Fail-closed by design</h2>
+          <h2 id="how-title">Fail-closed by design.</h2>
           <p className="lede">Missing, stale or unknown evidence is never ALLOW. Quotes are estimated instant exit costs, not execution guarantees.</p>
         </div>
         <NetworkBadges />
       </div>
-      <div className="how">
-        {STEPS.map((s) => (
-          <div className="card" key={s.t}>
+      <ol className="flow">
+        {STEPS.map((s, i) => (
+          <li className={`flow-step reveal d${i}`} key={s.t}>
+            <div className="flow-node">
+              <span className="flow-icon">{s.icon}</span>
+            </div>
+            <span className="flow-num mono">Step 0{i + 1}</span>
             <h3>{s.t}</h3>
             <p>{s.d}</p>
-          </div>
+            <div className="flow-tags">
+              {s.tags.map((t) => (
+                <span key={t} className="src-tag">
+                  {t}
+                </span>
+              ))}
+            </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }

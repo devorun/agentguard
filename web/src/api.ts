@@ -155,5 +155,14 @@ export const getStats = () => request<Stats>("/evidence/stats").then((r) => r.bo
 export const getHealth = () => request<Health>("/health").then((r) => r.body);
 export const getReceipt = (id: string) => request<ReceiptRecord>(`/evidence/receipt/${encodeURIComponent(id)}`).then((r) => r.body);
 
-export const isMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
+// One request per page load for data several sections read (metric strip + evidence, problem cards + check presets).
+let statsOnce: Promise<Stats> | null = null;
+export const getStatsShared = () => (statsOnce ??= getStats().catch((e) => ((statsOnce = null), Promise.reject(e))));
+let recentOnce: Promise<RecentRow[]> | null = null;
+export const getRecentShared = () => (recentOnce ??= getRecent(100).catch((e) => ((recentOnce = null), Promise.reject(e))));
+
+export const DEMO_VIDEO_URL = "https://youtu.be/nZ0DoMmUTv0";
+export const GITHUB_URL = "https://github.com/devorun/agentguard";
+
+export const isMint =(s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const mainnetAddressUrl = (a: string) => `https://explorer.solana.com/address/${a}`;

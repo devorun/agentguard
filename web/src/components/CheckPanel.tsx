@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, getRecent, isMint, postCheck, SOL_MINT, type CheckOutcome, type RecentRow } from "../api";
+import { ApiError, getRecentShared, isMint, postCheck, SOL_MINT, type CheckOutcome, type RecentRow } from "../api";
 import { shortMint } from "../format";
 import { DecisionCard } from "./DecisionCard";
 
@@ -13,7 +13,7 @@ export function CheckPanel({ onVerify }: { onVerify: (id: string) => void }) {
   const [latestBlock, setLatestBlock] = useState<RecentRow | null | undefined>(undefined);
 
   useEffect(() => {
-    getRecent(50).then(
+    getRecentShared().then(
       (rows) => setLatestBlock(rows.find((r) => r.decision === "BLOCK") ?? null),
       () => setLatestBlock(null),
     );

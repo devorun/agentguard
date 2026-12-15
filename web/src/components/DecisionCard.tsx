@@ -5,7 +5,7 @@ import { mainnetAddressUrl } from "../api";
 import { ageText, endpointText, observedText, RULE_LABEL, shortMint } from "../format";
 import { Attribution, NetworkBadges, Verdict } from "./Common";
 
-const MEANING = {
+export const MEANING = {
   ALLOW: "The intent does not violate the policy with current data. This is not a safety rating, and no trade was executed.",
   MANUAL_CONFIRM: "Evidence is borderline, missing or stale. AgentGuard does not confuse missing evidence with safe evidence: a human decides.",
   BLOCK: "At least one rule blocks this intent. The agent stops here.",

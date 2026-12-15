@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getStats, type Stats, type StatsGroup, type StatsView } from "../api";
+import { getStatsShared, type Stats, type StatsGroup, type StatsView } from "../api";
 import { dateTimeText } from "../format";
 import { Attribution } from "./Common";
 
@@ -108,7 +108,7 @@ export function EvidenceStats() {
   const [s, setS] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    getStats().then(setS, (e: Error) => setError(e.message));
+    getStatsShared().then(setS, (e: Error) => setError(e.message));
   }, []);
 
   const minN = s ? Math.min(...s.groups.flatMap((g) => g.horizons.map((h) => h.measurable))) : 0;
