@@ -2094,3 +2094,15 @@ footer .wrap {
 .chip .live-dot {
   margin-right: 0;
 }
+@media (min-width: 721px) {
+  .decision td.wide:first-child {
+    min-width: 240px;
+  }
+}
+.verify-side .hint .mono {
+  white-space: nowrap;
+}
+.verify-side .hint .mono:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

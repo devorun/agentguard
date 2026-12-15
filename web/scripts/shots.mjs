@@ -1,7 +1,8 @@
-// npm run shots [-- <url>] — screenshots of the LIVE panel (desktop 1440 px, mobile 390 px) into web/screenshots/,
-// plus a console-error check and a WCAG contrast report of the theme's text colours.
-// Real data only: SOL $250 check (ALLOW expected), a recent Mallory BLOCK mint re-checked live, Mallory feed,
-// evidence, receipt 12 verified in the browser. Uses the Playwright Chromium in node_modules (PLAYWRIGHT_BROWSERS_PATH=0).
+// npm run shots [-- <site-url> [<api-url>]] — screenshots of the LIVE site (desktop 1440 px, mobile 390 px) into
+// web/screenshots/v2/, plus a console-error check, a horizontal-overflow check and a WCAG contrast report of the theme's
+// text colours. Real data only: the hero's own SOL $250 check, a recent Mallory BLOCK mint re-checked live in the check
+// panel, Mallory feed, evidence, receipt 12 verified in the browser. One full-page shot per viewport + section shots.
+// Uses the Playwright Chromium in node_modules (PLAYWRIGHT_BROWSERS_PATH=0).
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -9,8 +10,8 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const { chromium } = await import("playwright");
 
 const SITE = process.argv[2] ?? "https://agentguard-gate.vercel.app";
-const API = `${SITE}/api`;
-const OUT = fileURLToPath(new URL("../screenshots/", import.meta.url));
+const API = process.argv[3] ?? `${SITE}/api`;
+const OUT = fileURLToPath(new URL("../screenshots/v2/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
 
 const VIEWPORTS = [
@@ -33,28 +34,35 @@ const browser = await chromium.launch();
 const errors = [];
 const report = [];
 try {
-  for (const vp of VIEWPORTS) {
+  for (const [i, vp] of VIEWPORTS.entries()) {
+    // /check is limited to 10 per minute per IP: give the second viewport a fresh window
+    if (i > 0) await new Promise((r) => setTimeout(r, 62_000));
     const ctx = await browser.newContext({ viewport: vp.viewport, deviceScaleFactor: vp.deviceScaleFactor, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: "dark" });
     const page = await ctx.newPage();
     page.on("console", (m) => m.type() === "error" && errors.push(`${vp.name}: ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`${vp.name}: ${e.message}`));
     await page.goto(SITE, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForSelector(".hero-card .big-verdict, .hero-card .hc-error", { timeout: 30_000 });
+    report.push(`${vp.name}: hero SOL $250 → ${(await page.locator(".hero-card .big-verdict, .hero-card .hc-error").first().innerText()).trim()}`);
+    await page.waitForTimeout(900); // reveal transitions above the fold
     const shot = async (name, sel) => {
       const path = `${OUT}${vp.name}-${name}.png`;
-      if (sel) await page.locator(sel).screenshot({ path });
-      else await page.screenshot({ path });
+      if (!sel) await page.screenshot({ path });
+      else {
+        // the section without its top padding, with a small margin around the content
+        const el = page.locator(sel);
+        await el.scrollIntoViewIfNeeded();
+        const box = await el.boundingBox();
+        const pt = await el.evaluate((e) => parseFloat(getComputedStyle(e).paddingTop) || 0);
+        const m = vp.viewport.width < 600 ? 16 : 40;
+        const x = Math.max(0, box.x - m);
+        const top = box.y + (await page.evaluate(() => window.scrollY)) + pt - m;
+        await page.screenshot({ path, fullPage: true, clip: { x, y: top, width: Math.min(vp.viewport.width - x, box.width + 2 * m), height: box.height - pt + 2 * m } });
+      }
       report.push(`${vp.name}-${name}.png`);
     };
-
     await shot("1-hero");
-    // the sticky nav would cover the top of section screenshots
-    await page.evaluate(() => document.querySelector(".nav")?.style.setProperty("display", "none"));
-
-    const allow = await runCheck(page, "So11111111111111111111111111111111111111112");
-    await page.waitForTimeout(400);
-    await shot("2-check-sol", "#check");
-    report.push(`  SOL $250 → ${allow}`);
 
     let block = "none";
     for (const m of blockMints.slice(0, 3)) {
@@ -62,27 +70,36 @@ try {
       report.push(`  ${m} → ${block}`);
       if (block === "BLOCK") break;
     }
-    await page.waitForTimeout(400);
-    await shot("3-check-block", "#check");
-
-    await page.locator("#mallory").scrollIntoViewIfNeeded();
-    await page.waitForSelector("#mallory tbody tr td a");
-    await shot("4-mallory", "#mallory");
-
-    await page.waitForSelector("#evidence .group");
-    await shot("5-evidence", "#evidence");
-
     await page.fill("#rid", "12");
     await page.click("#verify form button[type=submit]");
     await page.waitForSelector("#verify .result-banner", { timeout: 30_000 });
     report.push(`  verify 12 → ${(await page.locator("#verify .result-banner .big-verdict").innerText()).trim()}`);
-    await shot("6-verify", "#verify");
+    await page.waitForSelector("#mallory tbody tr td a");
+    await page.waitForSelector("#evidence .group");
 
-    await shot("7-agents", "#agents");
+    // walk the page so every scroll reveal has run, then shoot it whole (the fixed nav sits at the top)
+    const h = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < h; y += 500) {
+      await page.evaluate((y) => window.scrollTo(0, y), y);
+      await page.waitForTimeout(80);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${OUT}${vp.name}-0-full.png`, fullPage: true });
+    report.push(`${vp.name}-0-full.png`);
+
+    // section shots without the fixed nav over them
+    await page.evaluate(() => document.querySelector(".nav")?.style.setProperty("display", "none"));
+    await shot("2-problem", "#problem");
+    await shot("3-how", "#how");
+    await shot("4-check-block", "#check");
+    await shot("5-agents", "#agents");
+    await shot("6-evidence", "#evidence");
+    await shot("7-verify", "#verify");
+    await shot("8-faq", "#faq");
+
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 0) errors.push(`${vp.name}: horizontal overflow ${overflow}px`);
-    // offenders: elements wider than the viewport
-    if (overflow > 0) report.push("  overflow: " + (await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && !e.closest(".table-wrap, .code")).slice(0, 5).map((e) => e.tagName + "." + e.className).join(", "))));
     await ctx.close();
   }
 } finally {
@@ -112,7 +129,7 @@ for (const [bn, bv] of Object.entries(BG)) {
 }
 console.log(`  dark ink on lime (primary button): ${ratio("#17120e", "#b6f24a").toFixed(2)}`);
 
-console.log("\nscreenshots (web/screenshots/):");
+console.log("\nscreenshots (web/screenshots/v2/):");
 for (const r of report) console.log(r.startsWith("  ") ? r : `  ${r}`);
 console.log(`\nconsole errors: ${errors.length === 0 ? "none" : errors.join(" | ")}`);
 console.log(`low contrast pairs: ${lowContrast.length === 0 ? "none" : lowContrast.join("; ")}`);
