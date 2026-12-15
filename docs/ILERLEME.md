@@ -246,4 +246,4 @@
 - Hero kartı her açılışta 1 /check harcar (IP başına 10/dk ile ortak); 429'da kart "No decision" + "Try again" gösterir.
 
 ## Sıradaki
-Prompt 10A tamam (site v2 canlıda). Sıradaki: videonun site sahnelerinin yeni tasarımla yeniden kaydı, sonra Prompt 10 — son rakamlar ve gönderim (kullanıcı videoyu izleyip YouTube'a liste dışı yükler, linki verir → docs/SUBMISSION.md).
+Prompt 10A tamam (site v2 canlıda). Video yenilemesi atlandı (kullanıcı kararı, 2026-12-15): mevcut video https://youtu.be/nZ0DoMmUTv0 eski site tasarımını gösterir ve olduğu gibi kalır. Sıradaki: Prompt 10 — son rakamlar ve gönderim (kullanıcı videoyu izleyip YouTube'a liste dışı yükler, linki verir → docs/SUBMISSION.md).
